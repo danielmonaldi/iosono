@@ -4951,7 +4951,6 @@ function Login({ onNav, onLogin, user }) {
   const [totpCode, setTotpCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [copiado, setCopiado] = useState(false);
 
   const handleStep1 = async () => {
     setError("");
@@ -5012,12 +5011,6 @@ function Login({ onNav, onLogin, user }) {
     }
   };
 
-  const copiarClave = () => {
-    navigator.clipboard?.writeText(MASTER_2FA_SECRET);
-    setCopiado(true);
-    setTimeout(() => setCopiado(false), 2000);
-  };
-
   if (user && user.is2FAVerified) {
     return (
       <div style={{ maxWidth: 460, margin: "30px auto 0" }}>
@@ -5060,9 +5053,6 @@ function Login({ onNav, onLogin, user }) {
     );
   }
 
-  const qrUri = `otpauth://totp/IoSono:${MASTER_USERNAME}?secret=${MASTER_2FA_SECRET}&issuer=IoSono`;
-  const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=20&data=${encodeURIComponent(qrUri)}`;
-
   return (
     <div style={{ maxWidth: 420, margin: "30px auto 0" }}>
       <div className="card">
@@ -5093,7 +5083,7 @@ function Login({ onNav, onLogin, user }) {
               <label>Usuario o Email</label>
               <input
                 type="text"
-                placeholder="danielmonaldi"
+                placeholder="Tu usuario o email"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
                 autoCapitalize="none"
@@ -5121,73 +5111,16 @@ function Login({ onNav, onLogin, user }) {
           </div>
         ) : (
           <div>
-            <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: "var(--radius-sm)", padding: "12px", marginBottom: 16, textAlign: "center" }}>
-              <i className="ti ti-shield-check" style={{ fontSize: 24, color: "var(--green)", marginBottom: 4, display: "block" }} />
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}>Verificación Google Authenticator</div>
-              <div style={{ fontSize: 11, color: "var(--text2)", marginTop: 2 }}>
-                Paso 2 de 2: Protección de alta seguridad contra hackeos
-              </div>
-            </div>
-
-            {/* Acceso directo si estás desde el celular */}
-            <a
-              href={qrUri}
-              className="btn btn-primary btn-full"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                padding: "12px",
-                fontSize: 13,
-                fontWeight: 700,
-                textDecoration: "none",
-                marginBottom: 16,
-                background: "linear-gradient(135deg, #7c3aed, #4f46e5)"
-              }}
-            >
-              <i className="ti ti-device-mobile" style={{ fontSize: 18 }} />
-              <span>📲 Vincular con 1 toque en tu celular</span>
-            </a>
-
-            <div style={{ textAlign: "center", marginBottom: 16 }}>
-              <div style={{ fontSize: 11, color: "var(--text3)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: 8 }}>
-                O escanear el QR desde la app:
-              </div>
-              <div style={{ display: "inline-block", background: "#fff", padding: "12px", borderRadius: "14px", boxShadow: "0 4px 16px rgba(0,0,0,0.4)" }}>
-                <img
-                  src={qrImgUrl}
-                  alt="QR Google Authenticator"
-                  width={180}
-                  height={180}
-                  style={{ display: "block", borderRadius: "6px" }}
-                />
-              </div>
-            </div>
-
-            {/* Alternativa Manual Fácil sin escanear */}
-            <div style={{ background: "var(--bg2)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", padding: "12px", marginBottom: 16, textAlign: "left" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", marginBottom: 4, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span>🔑 O ingresar la clave manual:</span>
-                <button
-                  type="button"
-                  onClick={copiarClave}
-                  style={{ background: "var(--purple)", border: "none", color: "#fff", padding: "4px 8px", borderRadius: "6px", fontSize: 11, cursor: "pointer", fontWeight: 600 }}
-                >
-                  {copiado ? "✓ ¡Copiado!" : "Copiar clave"}
-                </button>
-              </div>
-              <div style={{ fontSize: 11, color: "var(--text2)", lineHeight: 1.5 }}>
-                En Google Authenticator tocá el botón <strong>+</strong> ➔ <strong>"Ingresar clave de configuración"</strong>.
-                <br />
-                Nombre: <strong>Io Sono</strong>
-                <br />
-                Clave: <strong style={{ color: "var(--purple-lt)", letterSpacing: "1px" }}>{MASTER_2FA_SECRET}</strong>
+            <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: "var(--radius-sm)", padding: "14px", marginBottom: 18, textAlign: "center" }}>
+              <i className="ti ti-shield-lock" style={{ fontSize: 28, color: "var(--green)", marginBottom: 6, display: "block" }} />
+              <div style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>Verificación Google Authenticator</div>
+              <div style={{ fontSize: 12, color: "var(--text2)", marginTop: 4, lineHeight: 1.4 }}>
+                Paso 2 de 2: Abrí <strong>Google Authenticator</strong> en tu celular e ingresá el código temporal de 6 dígitos.
               </div>
             </div>
 
             <div className="field" style={{ textAlign: "center" }}>
-              <label style={{ textAlign: "center" }}>Ingresá el código de 6 dígitos que genera la app:</label>
+              <label style={{ textAlign: "center" }}>Código de 6 dígitos:</label>
               <input
                 type="text"
                 maxLength={6}
@@ -5215,14 +5148,14 @@ function Login({ onNav, onLogin, user }) {
               onClick={handleVerify2FA}
               disabled={loading || totpCode.length !== 6}
             >
-              {loading ? "Verificando con Google..." : "✓ Confirmar y Acceder"}
+              {loading ? "Verificando..." : "✓ Confirmar y Acceder"}
             </button>
 
             <button
               type="button"
               className="btn btn-outline btn-full"
               style={{ marginTop: 10, fontSize: 12, border: "none", color: "var(--text3)" }}
-              onClick={() => { setStep("credentials"); setError(""); }}
+              onClick={() => { setStep("credentials"); setTotpCode(""); setError(""); }}
             >
               ← Volver atrás
             </button>
