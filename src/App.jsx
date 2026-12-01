@@ -1618,7 +1618,7 @@ function CampañasView({ user, campañas, onUpdateCampaña, onOpenRating, onNav,
             {isMarca ? (
               <>Estás en la <strong>Pestaña MARCA</strong>: Revisá el video HD entregado, solicitá ajustes o aprobá para liberar el pago.</>
             ) : (
-              <>Estás en la <strong>Pestaña INFLUENCER (Daniel Monaldi)</strong>: Aceptá propuestas con dinero retenido en Escrow y subí borradores.</>
+              <>Estás en la <strong>Pestaña INFLUENCER {user?.name && user.name !== "Visitante" ? `(${user.name})` : "(Creador)"}</strong>: Aceptá propuestas con dinero retenido en Escrow y subí borradores.</>
             )}
           </span>
         </div>
@@ -2527,27 +2527,35 @@ function Profile({ inf, onBack, onNav, user }) {
               </div>
               {/* Redes Sociales Verificadas */}
               <div style={{ display:"flex", flexWrap:"wrap", gap:6, margin:"6px 0 10px" }}>
-                <span className="pill pill-purple" style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:5, background:"rgba(225,48,108,0.15)", border:"1px solid rgba(225,48,108,0.3)" }}>
-                  <i className="ti ti-brand-instagram" style={{ color:"#e1306c" }} />
-                  {inf.redes?.instagram?.handle || inf.handle} · {inf.redes?.instagram?.followers || inf.followers}
-                </span>
-                <span className="pill pill-purple" style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:5, background:"rgba(0,242,254,0.12)", border:"1px solid rgba(0,242,254,0.3)" }}>
-                  <i className="ti ti-brand-tiktok" style={{ color:"#00f2fe" }} />
-                  {inf.redes?.tiktok?.handle || inf.tiktok || "@tiktok"} · {inf.redes?.tiktok?.followers || "142K"}
-                </span>
-                <span className="pill pill-purple" style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:5, background:"rgba(24,119,242,0.15)", border:"1px solid rgba(24,119,242,0.3)" }}>
-                  <i className="ti ti-brand-facebook" style={{ color:"#1877f2" }} />
-                  {inf.redes?.facebook?.handle || inf.facebook || "Facebook"} · {inf.redes?.facebook?.followers || "24K"}
-                </span>
-                <span className="pill pill-purple" style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:5, background:"rgba(255,0,0,0.12)", border:"1px solid rgba(255,0,0,0.3)" }}>
-                  <i className="ti ti-brand-youtube" style={{ color:"#ff0000" }} />
-                  {inf.redes?.youtube?.handle || inf.youtube || "YouTube"} · {inf.redes?.youtube?.followers || "31K"}
-                </span>
+                {(inf.redes?.instagram?.handle || inf.handle) && (
+                  <span className="pill pill-purple" style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:5, background:"rgba(225,48,108,0.15)", border:"1px solid rgba(225,48,108,0.3)" }}>
+                    <i className="ti ti-brand-instagram" style={{ color:"#e1306c" }} />
+                    {inf.redes?.instagram?.handle || inf.handle}{inf.redes?.instagram?.followers || inf.followers ? ` · ${inf.redes?.instagram?.followers || inf.followers}` : ""}
+                  </span>
+                )}
+                {(inf.redes?.tiktok?.handle || inf.tiktok) && (
+                  <span className="pill pill-purple" style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:5, background:"rgba(0,242,254,0.12)", border:"1px solid rgba(0,242,254,0.3)" }}>
+                    <i className="ti ti-brand-tiktok" style={{ color:"#00f2fe" }} />
+                    {inf.redes?.tiktok?.handle || inf.tiktok}{inf.redes?.tiktok?.followers ? ` · ${inf.redes.tiktok.followers}` : ""}
+                  </span>
+                )}
+                {(inf.redes?.facebook?.handle || inf.facebook) && (
+                  <span className="pill pill-purple" style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:5, background:"rgba(24,119,242,0.15)", border:"1px solid rgba(24,119,242,0.3)" }}>
+                    <i className="ti ti-brand-facebook" style={{ color:"#1877f2" }} />
+                    {inf.redes?.facebook?.handle || inf.facebook}{inf.redes?.facebook?.followers ? ` · ${inf.redes.facebook.followers}` : ""}
+                  </span>
+                )}
+                {(inf.redes?.youtube?.handle || inf.youtube) && (
+                  <span className="pill pill-purple" style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:5, background:"rgba(255,0,0,0.12)", border:"1px solid rgba(255,0,0,0.3)" }}>
+                    <i className="ti ti-brand-youtube" style={{ color:"#ff0000" }} />
+                    {inf.redes?.youtube?.handle || inf.youtube}{inf.redes?.youtube?.followers ? ` · ${inf.redes.youtube.followers}` : ""}
+                  </span>
+                )}
               </div>
               {inf.bio && <div style={{ fontSize:12, color:"var(--text2)", marginBottom:12, lineHeight:1.5 }}>{inf.bio}</div>}
               <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
                 <span className="pill pill-purple">{inf.niche}</span>
-                <span className="pill pill-green">{inf.followers} seguidores</span>
+                {inf.followers && <span className="pill pill-green">{inf.followers} seguidores</span>}
                 <span className="pill pill-gray">{inf.zone}</span>
                 {inf.responseTime && <span className="pill pill-gray">⚡ Responde {inf.responseTime}</span>}
               </div>
@@ -2557,7 +2565,7 @@ function Profile({ inf, onBack, onNav, user }) {
           {/* Estadísticas de Confianza y Cumplimiento Reales */}
           <div className="stats-row" style={{ marginTop:16 }}>
             <div className="stat-cell">
-              <div className="stat-num" style={{ color:"var(--green)" }}>{inf.completedJobs || 18}</div>
+              <div className="stat-num" style={{ color:"var(--green)" }}>{inf.completedJobs ?? 0}</div>
               <div className="stat-lbl">Finalizados</div>
             </div>
             <div className="stat-cell">
@@ -3136,10 +3144,10 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
 
   // Estado de Datos Bancarios
   const [banco, setBanco] = useState(currentInf.banco || {
-    alias: "DANI.MONALDI.MP",
-    cbu: "0000003100045892348911",
-    titular: "Daniel Monaldi",
-    cuit: "20-38491203-9",
+    alias: "",
+    cbu: "",
+    titular: currentInf.name || "",
+    cuit: "",
     banco: "Mercado Pago"
   });
 
@@ -3339,16 +3347,16 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
     facebook: facebook,
     youtube: youtube,
     redes: {
-      instagram: { handle: handle, followers: currentInf.redes?.instagram?.followers || currentInf.followers },
-      tiktok: { handle: tiktok, followers: currentInf.redes?.tiktok?.followers || "142K" },
-      facebook: { handle: facebook, followers: currentInf.redes?.facebook?.followers || "24K" },
-      youtube: { handle: youtube, followers: currentInf.redes?.youtube?.followers || "31K" }
+      instagram: { handle: handle, followers: currentInf.redes?.instagram?.followers || currentInf.followers || "" },
+      tiktok: { handle: tiktok, followers: currentInf.redes?.tiktok?.followers || "" },
+      facebook: { handle: facebook, followers: currentInf.redes?.facebook?.followers || "" },
+      youtube: { handle: youtube, followers: currentInf.redes?.youtube?.followers || "" }
     },
-    video_presentacion: {
-      videoUrl: videoPresUrl || currentInf.video_presentacion?.videoUrl || "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+    video_presentacion: (videoPresUrl || currentInf.video_presentacion?.videoUrl) ? {
+      videoUrl: videoPresUrl || currentInf.video_presentacion?.videoUrl,
       titulo: "Pitch Oficial a Marcas",
-      descripcion: videoPresDesc || "Mirá cómo comunico a cámara: tono fresco, estilismo cuidado, dicción y enfoque en conversión para tu marca."
-    },
+      descripcion: videoPresDesc || "Mirá cómo comunico a cámara y conecto con mi comunidad."
+    } : null,
     virales_redes: currentInf.virales_redes,
     metricas_audiencia: currentInf.metricas_audiencia,
     niche: niche,
@@ -4943,44 +4951,148 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onNav, influencersL
   );
 }
 
-// ─── LOGIN & MI CUENTA CON 2FA GOOGLE AUTHENTICATOR ───────────────────────────
+// ─── LOGIN, REGISTRO PÚBLICO & ACCESO ADMIN 2FA EXCLUSIVO ─────────────────────
 function Login({ onNav, onLogin, user }) {
+  const [authMode, setAuthMode] = useState("login"); // "login" | "register"
   const [step, setStep] = useState("credentials"); // "credentials" | "2fa"
   const [username, setUsername] = useState("");
   const [pass, setPass] = useState("");
+  const [regName, setRegName] = useState("");
+  const [regRole, setRegRole] = useState(user?.role === "influencer" ? "influencer" : "marca");
   const [totpCode, setTotpCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleStep1 = async () => {
+  const getLocalAccounts = () => {
+    try {
+      return JSON.parse(localStorage.getItem("iosono_local_accounts") || "[]");
+    } catch {
+      return [];
+    }
+  };
+
+  const handleLoginSubmit = async () => {
     setError("");
     const cleanUser = username.trim().toLowerCase();
     if (!cleanUser || !pass) {
-      setError("Completá usuario y contraseña.");
+      setError("Completá usuario o email y contraseña.");
       return;
     }
 
-    // Validación Maestro Daniel Monaldi
+    // Acceso exclusivo del Creador (Daniel Monaldi) -> solicita 2FA Google Authenticator
     if (cleanUser === MASTER_USERNAME && pass === MASTER_PASSWORD) {
       setStep("2fa");
       return;
     }
 
-    // Validación Supabase para otros usuarios/marcas
-    setLoading(true);
-    const { data, error: authError } = await supabase.auth.signInWithPassword({ email: cleanUser, password: pass });
-    setLoading(false);
-    if (authError) {
-      setError("Usuario o contraseña incorrectos.");
+    // Buscar primero en cuentas registradas locales
+    const localAcc = getLocalAccounts().find(
+      a => a.email.toLowerCase() === cleanUser && a.password === pass
+    );
+    if (localAcc) {
+      onLogin({
+        id: localAcc.id,
+        role: localAcc.role,
+        email: localAcc.email,
+        name: localAcc.name,
+        isAuthenticated: true,
+        isMaster: false,
+        is2FAVerified: false
+      });
       return;
     }
-    const { data: perfil } = await supabase.from("usuarios").select("*").eq("id", data.user.id).single();
+
+    // Validación Supabase para cuentas existentes en la nube
+    setLoading(true);
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({ email: cleanUser, password: pass });
+      if (authError || !data?.user) {
+        setLoading(false);
+        setError("Email o contraseña incorrectos.");
+        return;
+      }
+      let perfil = null;
+      try {
+        const res = await supabase.from("usuarios").select("*").eq("id", data.user.id).single();
+        perfil = res.data;
+      } catch {}
+      setLoading(false);
+      onLogin({
+        id: data.user.id,
+        role: perfil?.rol || "marca",
+        email: perfil?.email || cleanUser,
+        name: perfil?.nombre || cleanUser.split("@")[0],
+        isAuthenticated: true,
+        isMaster: false,
+        is2FAVerified: false
+      });
+    } catch {
+      setLoading(false);
+      setError("Email o contraseña incorrectos.");
+    }
+  };
+
+  const handleRegisterSubmit = async () => {
+    setError("");
+    const cleanName = regName.trim();
+    const cleanEmail = username.trim().toLowerCase();
+
+    if (!cleanName || !cleanEmail || !pass) {
+      setError("Completá tu nombre, email y contraseña.");
+      return;
+    }
+    if (!cleanEmail.includes("@") || !cleanEmail.includes(".")) {
+      setError("Ingresá un email válido (ej: tu@email.com).");
+      return;
+    }
+    if (pass.length < 6) {
+      setError("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+    if (cleanEmail === MASTER_USERNAME || cleanEmail === "danielmonaldi@gmail.com") {
+      setError("Ese correo está reservado. Usá otro email para registrarte.");
+      return;
+    }
+
+    const accounts = getLocalAccounts();
+    if (accounts.some(a => a.email.toLowerCase() === cleanEmail)) {
+      setError("Ya existe una cuenta registrada con ese email. Probá iniciando sesión.");
+      return;
+    }
+
+    setLoading(true);
+    let userId = "usr_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+
+    try {
+      const { data } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: pass,
+        options: { data: { nombre: cleanName, rol: regRole } }
+      });
+      if (data?.user?.id) userId = data.user.id;
+    } catch {}
+
+    const newAcc = {
+      id: userId,
+      name: cleanName,
+      email: cleanEmail,
+      password: pass,
+      role: regRole
+    };
+    try {
+      localStorage.setItem("iosono_local_accounts", JSON.stringify([...accounts, newAcc]));
+    } catch {}
+
+    setLoading(false);
     onLogin({
-      id: data.user.id,
-      role: perfil?.rol || "marca",
-      email: perfil?.email || cleanUser,
-      name: perfil?.nombre || cleanUser,
-      is2FAVerified: false
+      id: userId,
+      role: regRole,
+      email: cleanEmail,
+      name: cleanName,
+      isAuthenticated: true,
+      isMaster: false,
+      is2FAVerified: false,
+      justRegistered: true
     });
   };
 
@@ -4999,9 +5111,10 @@ function Login({ onNav, onLogin, user }) {
     if (isValid) {
       const masterUser = {
         id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
-        role: "influencer",
+        role: "admin",
         name: "Daniel Monaldi",
         email: "danielmonaldi@gmail.com",
+        isAuthenticated: true,
         isMaster: true,
         is2FAVerified: true
       };
@@ -5011,6 +5124,7 @@ function Login({ onNav, onLogin, user }) {
     }
   };
 
+  // Vista cuando Daniel Monaldi ya validó su 2FA
   if (user && user.is2FAVerified) {
     return (
       <div style={{ maxWidth: 460, margin: "30px auto 0" }}>
@@ -5021,19 +5135,18 @@ function Login({ onNav, onLogin, user }) {
               <div style={{ fontSize: 18, fontWeight: 700 }}>{user.name}</div>
               <div style={{ fontSize: 12, color: "var(--text2)" }}>{user.email || "danielmonaldi@gmail.com"}</div>
               <span className="pill pill-green" style={{ fontSize: 11, marginTop: 4, display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <i className="ti ti-shield-check" /> 2FA Google Authenticator Verificado
+                <i className="ti ti-shield-check" /> Admin 2FA Verificado
               </span>
             </div>
           </div>
 
-          {/* Accesos rápidos de Daniel */}
           <div style={{ background: "linear-gradient(135deg, #1d1230, #140d24)", border: "1px solid var(--purple)", borderRadius: "var(--radius)", padding: "16px", marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
               <i className="ti ti-crown" style={{ fontSize: 20, color: "var(--amber)" }} />
-              <div style={{ fontSize: 14, fontWeight: 700 }}>Cuenta Maestra Activa</div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>Panel de Administrador Habilitado</div>
             </div>
             <div style={{ fontSize: 12, color: "var(--text2)", marginBottom: 14, lineHeight: 1.5 }}>
-              Tenés acceso irrestricto para gestionar campañas de marcas, tu perfil de influencer y el panel general de resolución y arbitraje de pagos.
+              Tenés acceso completo para administrar reclamos, mediar disputas, revisar pagos en custodia y gestionar tu propio Media Kit.
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               <button className="btn btn-primary" onClick={() => onNav("admin")}>
@@ -5053,15 +5166,73 @@ function Login({ onNav, onLogin, user }) {
     );
   }
 
+  // Vista cuando un usuario normal (Marca o Influencer) ya está logueado
+  if (user && user.isAuthenticated) {
+    return (
+      <div style={{ maxWidth: 440, margin: "30px auto 0" }}>
+        <div className="card">
+          <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 18 }}>
+            <AvatarEl initials={user.name?.slice(0, 2).toUpperCase()} size="lg" />
+            <div>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>{user.name}</div>
+              <div style={{ fontSize: 12, color: "var(--text2)" }}>{user.email}</div>
+              <span className={`pill ${user.role === "influencer" ? "pill-green" : "pill-purple"}`} style={{ fontSize: 11, marginTop: 4 }}>
+                {user.role === "influencer" ? "✨ Cuenta Influencer" : "🏢 Cuenta de Marca"}
+              </span>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
+            {user.role === "influencer" ? (
+              <button className="btn btn-green" onClick={() => onNav("editor_perfil")}>
+                ✨ Editar Mi Perfil
+              </button>
+            ) : (
+              <button className="btn btn-primary" onClick={() => onNav("buscador")}>
+                🔍 Explorar Creadores
+              </button>
+            )}
+            <button className="btn btn-outline" onClick={() => onNav("campanas")}>
+              💼 Mis Campañas
+            </button>
+          </div>
+
+          <button className="btn btn-outline btn-full" onClick={() => onLogin(null)}>
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div style={{ maxWidth: 420, margin: "30px auto 0" }}>
+    <div style={{ maxWidth: 420, margin: "24px auto 0" }}>
       <div className="card">
         <div style={{ fontFamily: "var(--font-display)", fontSize: 28, color: "var(--text)", textAlign: "center", marginBottom: 4 }}>
           <span style={{ color: "var(--purple-lt)", fontStyle: "italic" }}>Io</span> Sono
         </div>
-        <div style={{ fontSize: 11, color: "var(--text2)", textAlign: "center", marginBottom: 20, letterSpacing: "0.12em", textTransform: "uppercase" }}>
-          Acceso Seguro & Autenticación 2FA
+        <div style={{ fontSize: 11, color: "var(--text2)", textAlign: "center", marginBottom: 16, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+          {step === "2fa" ? "Verificación de Seguridad" : "Tu cuenta de Marca o Influencer"}
         </div>
+
+        {step === "credentials" && (
+          <div className="toggle-bar" style={{ marginBottom: 16 }}>
+            <button
+              type="button"
+              className={`toggle-btn ${authMode === "login" ? "active" : ""}`}
+              onClick={() => { setAuthMode("login"); setError(""); }}
+            >
+              Ingresar
+            </button>
+            <button
+              type="button"
+              className={`toggle-btn ${authMode === "register" ? "active" : ""}`}
+              onClick={() => { setAuthMode("register"); setError(""); }}
+            >
+              Crear cuenta gratis
+            </button>
+          </div>
+        )}
 
         {error && (
           <div style={{ background: "var(--red-bg)", border: "0.5px solid var(--red-border)", padding: "10px 12px", borderRadius: "var(--radius-sm)", fontSize: 12, color: "var(--red)", marginBottom: 16 }}>
@@ -5069,53 +5240,13 @@ function Login({ onNav, onLogin, user }) {
           </div>
         )}
 
-        {step === "credentials" ? (
-          <div>
-            <div style={{ background: "rgba(124,58,237,0.08)", border: "1px solid rgba(124,58,237,0.3)", borderRadius: "var(--radius-sm)", padding: "12px", marginBottom: 18, textAlign: "center" }}>
-              <i className="ti ti-lock" style={{ fontSize: 22, color: "var(--purple-lt)", marginBottom: 4, display: "block" }} />
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>Ingreso con Credenciales</div>
-              <div style={{ fontSize: 11, color: "var(--text2)", marginTop: 2 }}>
-                Paso 1 de 2: Verificá tu usuario y contraseña
-              </div>
-            </div>
-
-            <div className="field">
-              <label>Usuario o Email</label>
-              <input
-                type="text"
-                placeholder="Tu usuario o email"
-                value={username}
-                onChange={e => setUsername(e.target.value)}
-                autoCapitalize="none"
-              />
-            </div>
-            <div className="field">
-              <label>Contraseña</label>
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={pass}
-                onChange={e => setPass(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && handleStep1()}
-              />
-            </div>
-
-            <button
-              className="btn btn-primary btn-full"
-              style={{ fontWeight: 700, padding: "12px", marginTop: 8 }}
-              onClick={handleStep1}
-              disabled={loading}
-            >
-              {loading ? "Comprobando..." : "Siguiente: Verificación 2FA →"}
-            </button>
-          </div>
-        ) : (
+        {step === "2fa" ? (
           <div>
             <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: "var(--radius-sm)", padding: "14px", marginBottom: 18, textAlign: "center" }}>
               <i className="ti ti-shield-lock" style={{ fontSize: 28, color: "var(--green)", marginBottom: 6, display: "block" }} />
               <div style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>Verificación Google Authenticator</div>
               <div style={{ fontSize: 12, color: "var(--text2)", marginTop: 4, lineHeight: 1.4 }}>
-                Paso 2 de 2: Abrí <strong>Google Authenticator</strong> en tu celular e ingresá el código temporal de 6 dígitos.
+                Abrí <strong>Google Authenticator</strong> en tu celular e ingresá el código de 6 dígitos para habilitar el Panel Admin.
               </div>
             </div>
 
@@ -5148,7 +5279,7 @@ function Login({ onNav, onLogin, user }) {
               onClick={handleVerify2FA}
               disabled={loading || totpCode.length !== 6}
             >
-              {loading ? "Verificando..." : "✓ Confirmar y Acceder"}
+              {loading ? "Verificando..." : "✓ Confirmar y Entrar"}
             </button>
 
             <button
@@ -5158,6 +5289,99 @@ function Login({ onNav, onLogin, user }) {
               onClick={() => { setStep("credentials"); setTotpCode(""); setError(""); }}
             >
               ← Volver atrás
+            </button>
+          </div>
+        ) : authMode === "login" ? (
+          <div>
+            <div className="field">
+              <label>Usuario o Email</label>
+              <input
+                type="text"
+                placeholder="tu@email.com"
+                value={username}
+                onChange={e => setUsername(e.target.value)}
+                autoCapitalize="none"
+              />
+            </div>
+            <div className="field">
+              <label>Contraseña</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                value={pass}
+                onChange={e => setPass(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && handleLoginSubmit()}
+              />
+            </div>
+
+            <button
+              className="btn btn-primary btn-full"
+              style={{ fontWeight: 700, padding: "12px", marginTop: 8 }}
+              onClick={handleLoginSubmit}
+              disabled={loading}
+            >
+              {loading ? "Ingresando..." : "Ingresar →"}
+            </button>
+          </div>
+        ) : (
+          <div>
+            <div style={{ fontSize: 12, color: "var(--text2)", marginBottom: 10 }}>¿Cómo querés usar Io Sono?</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
+              <button
+                type="button"
+                className={`btn ${regRole === "marca" ? "btn-primary" : "btn-outline"}`}
+                style={{ fontSize: 12, padding: "10px 8px" }}
+                onClick={() => setRegRole("marca")}
+              >
+                🏢 Soy Marca
+              </button>
+              <button
+                type="button"
+                className={`btn ${regRole === "influencer" ? "btn-green" : "btn-outline"}`}
+                style={{ fontSize: 12, padding: "10px 8px" }}
+                onClick={() => setRegRole("influencer")}
+              >
+                ✨ Soy Influencer
+              </button>
+            </div>
+
+            <div className="field">
+              <label>{regRole === "marca" ? "Nombre de tu Marca o Empresa" : "Tu Nombre / Nombre Artístico"}</label>
+              <input
+                type="text"
+                placeholder={regRole === "marca" ? "Ej: Studio Luce" : "Ej: Sofía Gómez"}
+                value={regName}
+                onChange={e => setRegName(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label>Email</label>
+              <input
+                type="email"
+                placeholder="hola@tuemail.com"
+                value={username}
+                onChange={e => setUsername(e.target.value)}
+                autoCapitalize="none"
+              />
+            </div>
+            <div className="field">
+              <label>Contraseña (mínimo 6 caracteres)</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                value={pass}
+                onChange={e => setPass(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && handleRegisterSubmit()}
+              />
+            </div>
+
+            <button
+              className={`btn ${regRole === "influencer" ? "btn-green" : "btn-primary"} btn-full`}
+              style={{ fontWeight: 700, padding: "12px", marginTop: 8 }}
+              onClick={handleRegisterSubmit}
+              disabled={loading}
+            >
+              {loading ? "Creando cuenta..." : regRole === "influencer" ? "Crear mi perfil de Influencer →" : "Crear cuenta de Marca →"}
             </button>
           </div>
         )}
@@ -5171,13 +5395,13 @@ export default function IoSono() {
   const [screen, setScreen] = useState("buscador");
   const [screenData, setScreenData] = useState(null);
 
-  // Usuario de la sesión: Si Daniel ya validó su 2FA en este navegador, se mantiene logueado; si no, visitante modo marca
+  // Usuario de la sesión: mantiene sesión verificada de Daniel (2FA) o de usuario registrado (Marca/Influencer)
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem("iosono_user_session");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed?.is2FAVerified) return parsed;
+        if (parsed?.is2FAVerified || parsed?.isAuthenticated) return parsed;
       }
     } catch (e) {}
     return {
@@ -5185,6 +5409,7 @@ export default function IoSono() {
       role: "marca",
       name: "Visitante",
       email: "",
+      isAuthenticated: false,
       isMaster: false,
       is2FAVerified: false
     };
@@ -5193,111 +5418,143 @@ export default function IoSono() {
   const [ratingModalCamp, setRatingModalCamp] = useState(null);
   const [terminosModalOpen, setTerminosModalOpen] = useState(false);
 
-  // Lista de campañas activas en memoria con casos reales para probar
-  const [campañas, setCampañas] = useState([
-    {
-      id: "camp_demo_1",
-      marca_id: "marca_demo",
-      marca_nombre: "Daniel (Marca)",
-      influencer_id: "c6a28bf8-46ea-47b7-b937-503382a4a471",
-      influencer_usuario_id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
-      influencer_nombre: "Daniel Monaldi",
-      influencer_handle: "@danielmonaldii",
-      influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/c6a28bf8-46ea-47b7-b937-503382a4a471.png",
-      servicio_nombre: "Reel hasta 30 seg.",
-      monto: 120,
-      moneda: "USD",
-      restricciones: [
-        "🚫 Sin malas palabras / lenguaje vulgar",
-        "🚫 No mostrar marcas competidoras",
-        "📌 Etiquetar a @marca en los primeros 3 segundos"
-      ],
-      estado: "borrador_enviado",
-      borrador_video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-      borrador_archivo_nombre: "reel_final_promocion_v2.mp4",
-      borrador_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-      borrador_nota: "¡Hola Dani! Acá te dejo la versión final con el producto en primer plano y la música acordada. Decime si te gusta o si necesitás un recorte puntual.",
-      plazo_horas: 72,
-      created_at: new Date().toISOString()
-    },
-    {
-      id: "camp_demo_2",
-      marca_id: "marca_cafe",
-      marca_nombre: "Café Valiente",
-      influencer_id: "f3c83b8b-e85d-4f1d-91b7-d1a1b1c1d1e1",
-      influencer_usuario_id: "f3c83b8b-e85d-4f1d-91b7-d1a1b1c1d1e1",
-      influencer_nombre: "Naza Influ",
-      influencer_handle: "@nazainflu",
-      influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/f3c83b8b-e85d-4f1d-91b7-d1a1b1c1d1e1.png",
-      servicio_nombre: "Reel hasta 60 seg.",
-      monto: 170,
-      moneda: "USD",
-      restricciones: [
-        "🚫 Sin lenguaje agresivo",
-        "☕ Mostrar paquete de café en los primeros 5 segundos",
-        "📌 Llamado a la acción con código VALIENTE10"
-      ],
-      estado: "cancelacion_en_revision",
-      borrador_video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-      borrador_archivo_nombre: "cafe_desayuno_reel.mp4",
-      borrador_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-      borrador_nota: "Borrador de desayuno filmado el miércoles.",
-      motivo_cancelacion: "El video no muestra el paquete de café ni el código promocional; parece un video genérico de su desayuno.",
-      asignado_a: "Daniel Monaldi",
-      created_at: new Date(Date.now() - 3600000 * 5).toISOString()
-    },
-    {
-      id: "camp_demo_3",
-      marca_id: "marca_moda",
-      marca_nombre: "Studio Luce (Moda)",
-      influencer_id: "c6a28bf8-46ea-47b7-b937-503382a4a471",
-      influencer_usuario_id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
-      influencer_nombre: "Daniel Monaldi",
-      influencer_handle: "@danielmonaldii",
-      influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/c6a28bf8-46ea-47b7-b937-503382a4a471.png",
-      servicio_nombre: "Combo 3 Historias",
-      monto: 80,
-      moneda: "USD",
-      restricciones: [
-        "🚫 No promocionar otra marca de indumentaria el mismo día",
-        "👗 Mostrar vestido negro colección invierno"
-      ],
-      estado: "disputa",
-      publicado_link: "https://instagram.com/stories/danielmonaldii/998877",
-      motivo_disputa: "En la segunda historia etiquetó a otra marca de ropa de la competencia, violando la exclusividad convenida.",
-      asignado_a: "Mediador 1 (Juan)",
-      created_at: new Date(Date.now() - 3600000 * 12).toISOString()
-    },
-    {
-      id: "camp_demo_4",
-      marca_id: "marca_nomade",
-      marca_nombre: "Tienda Nómade",
-      influencer_id: "c6a28bf8-46ea-47b7-b937-503382a4a471",
-      influencer_usuario_id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
-      influencer_nombre: "Daniel Monaldi",
-      influencer_handle: "@danielmonaldii",
-      influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/c6a28bf8-46ea-47b7-b937-503382a4a471.png",
-      servicio_nombre: "Historia (1 story de 24h)",
-      monto: 35,
-      moneda: "USD",
-      restricciones: ["🚫 Sin malas palabras", "📌 Link directo a la web"],
-      estado: "finalizado",
-      publicado_link: "https://instagram.com/stories/danielmonaldii/554433",
-      resena: {
-        puntaje_trabajo: 10,
-        satisfaccion: 10,
-        cambiaria_algo: false,
-        comentario: "Súper profesional y cumplió todas las pautas al pie de la letra."
+  // Lista de campañas persistente en navegador para pruebas fluidas
+  const [campañas, setCampañas] = useState(() => {
+    try {
+      const saved = localStorage.getItem("iosono_campanas_v1");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [
+      {
+        id: "camp_demo_1",
+        marca_id: "marca_demo",
+        marca_nombre: "Daniel (Marca)",
+        influencer_id: "c6a28bf8-46ea-47b7-b937-503382a4a471",
+        influencer_usuario_id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
+        influencer_nombre: "Daniel Monaldi",
+        influencer_handle: "@danielmonaldii",
+        influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/c6a28bf8-46ea-47b7-b937-503382a4a471.png",
+        servicio_nombre: "Reel hasta 30 seg.",
+        monto: 120,
+        moneda: "USD",
+        restricciones: [
+          "🚫 Sin malas palabras / lenguaje vulgar",
+          "🚫 No mostrar marcas competidoras",
+          "📌 Etiquetar a @marca en los primeros 3 segundos"
+        ],
+        estado: "borrador_enviado",
+        borrador_video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+        borrador_archivo_nombre: "reel_final_promocion_v2.mp4",
+        borrador_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+        borrador_nota: "¡Hola Dani! Acá te dejo la versión final con el producto en primer plano y la música acordada. Decime si te gusta o si necesitás un recorte puntual.",
+        plazo_horas: 72,
+        created_at: new Date().toISOString()
       },
-      created_at: new Date(Date.now() - 86400000 * 2).toISOString()
-    }
-  ]);
+      {
+        id: "camp_demo_2",
+        marca_id: "marca_cafe",
+        marca_nombre: "Café Valiente",
+        influencer_id: "f3c83b8b-e85d-4f1d-91b7-d1a1b1c1d1e1",
+        influencer_usuario_id: "f3c83b8b-e85d-4f1d-91b7-d1a1b1c1d1e1",
+        influencer_nombre: "Naza Influ",
+        influencer_handle: "@nazainflu",
+        influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/f3c83b8b-e85d-4f1d-91b7-d1a1b1c1d1e1.png",
+        servicio_nombre: "Reel hasta 60 seg.",
+        monto: 170,
+        moneda: "USD",
+        restricciones: [
+          "🚫 Sin lenguaje agresivo",
+          "☕ Mostrar paquete de café en los primeros 5 segundos",
+          "📌 Llamado a la acción con código VALIENTE10"
+        ],
+        estado: "cancelacion_en_revision",
+        borrador_video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+        borrador_archivo_nombre: "cafe_desayuno_reel.mp4",
+        borrador_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+        borrador_nota: "Borrador de desayuno filmado el miércoles.",
+        motivo_cancelacion: "El video no muestra el paquete de café ni el código promocional; parece un video genérico de su desayuno.",
+        asignado_a: "Daniel Monaldi",
+        created_at: new Date(Date.now() - 3600000 * 5).toISOString()
+      },
+      {
+        id: "camp_demo_3",
+        marca_id: "marca_moda",
+        marca_nombre: "Studio Luce (Moda)",
+        influencer_id: "c6a28bf8-46ea-47b7-b937-503382a4a471",
+        influencer_usuario_id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
+        influencer_nombre: "Daniel Monaldi",
+        influencer_handle: "@danielmonaldii",
+        influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/c6a28bf8-46ea-47b7-b937-503382a4a471.png",
+        servicio_nombre: "Combo 3 Historias",
+        monto: 80,
+        moneda: "USD",
+        restricciones: [
+          "🚫 No promocionar otra marca de indumentaria el mismo día",
+          "👗 Mostrar vestido negro colección invierno"
+        ],
+        estado: "disputa",
+        publicado_link: "https://instagram.com/stories/danielmonaldii/998877",
+        motivo_disputa: "En la segunda historia etiquetó a otra marca de ropa de la competencia, violando la exclusividad convenida.",
+        asignado_a: "Mediador 1 (Juan)",
+        created_at: new Date(Date.now() - 3600000 * 12).toISOString()
+      },
+      {
+        id: "camp_demo_4",
+        marca_id: "marca_nomade",
+        marca_nombre: "Tienda Nómade",
+        influencer_id: "c6a28bf8-46ea-47b7-b937-503382a4a471",
+        influencer_usuario_id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
+        influencer_nombre: "Daniel Monaldi",
+        influencer_handle: "@danielmonaldii",
+        influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/c6a28bf8-46ea-47b7-b937-503382a4a471.png",
+        servicio_nombre: "Historia (1 story de 24h)",
+        monto: 35,
+        moneda: "USD",
+        restricciones: ["🚫 Sin malas palabras", "📌 Link directo a la web"],
+        estado: "finalizado",
+        publicado_link: "https://instagram.com/stories/danielmonaldii/554433",
+        resena: {
+          puntaje_trabajo: 10,
+          satisfaccion: 10,
+          cambiaria_algo: false,
+          comentario: "Súper profesional y cumplió todas las pautas al pie de la letra."
+        },
+        created_at: new Date(Date.now() - 86400000 * 2).toISOString()
+      }
+    ];
+  });
 
-  // Estado central de influencers con datos ricos y actualizables
-  const [influencers, setInfluencers] = useState(INITIAL_INFLUENCERS);
+  useEffect(() => {
+    try { localStorage.setItem("iosono_campanas_v1", JSON.stringify(campañas)); } catch {}
+  }, [campañas]);
+
+  // Estado central de influencers persistente (permite sumar nuevos creadores)
+  const [influencers, setInfluencers] = useState(() => {
+    try {
+      const saved = localStorage.getItem("iosono_influencers_v1");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return INITIAL_INFLUENCERS;
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem("iosono_influencers_v1", JSON.stringify(influencers)); } catch {}
+  }, [influencers]);
 
   const handleUpdateInfluencer = (updatedInf) => {
-    setInfluencers(prev => prev.map(inf => inf.id === updatedInf.id ? updatedInf : inf));
+    setInfluencers(prev => {
+      const exists = prev.some(inf => inf.id === updatedInf.id);
+      if (exists) {
+        return prev.map(inf => inf.id === updatedInf.id ? updatedInf : inf);
+      }
+      return [{ ...updatedInf, initials: (updatedInf.name || "CR").slice(0, 2).toUpperCase() }, ...prev];
+    });
   };
 
   const nav = (to, data=null) => { setScreen(to); setScreenData(data); window.scrollTo(0,0); };
@@ -5317,62 +5574,130 @@ export default function IoSono() {
   const reclamosPendientes = campañas.filter(c => c.estado === "cancelacion_en_revision" || c.estado === "disputa").length;
 
   const handleSwitchRole = (nuevoRol) => {
-    if (nuevoRol === "influencer" && !user?.is2FAVerified) {
-      nav("login");
-      return;
-    }
     const updated = {
       ...(user || {}),
       role: nuevoRol,
-      name: nuevoRol === "marca" ? (user?.is2FAVerified ? "Daniel Monaldi (Marca)" : "Marca") : "Daniel Monaldi",
-      isMaster: user?.is2FAVerified ? true : false,
-      is2FAVerified: user?.is2FAVerified || false
+      name: user?.is2FAVerified
+        ? (nuevoRol === "marca" ? "Daniel Monaldi (Marca)" : "Daniel Monaldi")
+        : (user?.name || "Visitante"),
+      isMaster: Boolean(user?.is2FAVerified),
+      is2FAVerified: Boolean(user?.is2FAVerified)
     };
     setUser(updated);
-    if (user?.is2FAVerified) {
+    if (user?.is2FAVerified || user?.isAuthenticated) {
       try { localStorage.setItem("iosono_user_session", JSON.stringify(updated)); } catch (e) {}
+    }
+    if (nuevoRol === "marca" && screen === "editor_perfil") {
+      nav("buscador");
     }
   };
 
-  const NAV_ITEMS = user?.role === "influencer" && user?.is2FAVerified ? [
+  // Perfil de influencer activo para el editor (Daniel ve el suyo; cualquier otro creador crea o edita el propio)
+  const activeCreatorInf = (() => {
+    if (user?.is2FAVerified) {
+      return influencers.find(inf => inf.id === "c6a28bf8-46ea-47b7-b937-503382a4a471") || influencers[0];
+    }
+    const existing = influencers.find(inf => inf.usuarioId === user?.id || inf.id === `inf_${user?.id}`);
+    if (existing) return existing;
+    const cleanName = user?.name && user.name !== "Visitante" ? user.name : "";
+    return {
+      id: `inf_${user?.id || Date.now()}`,
+      usuarioId: user?.id,
+      initials: (cleanName || "IN").slice(0, 2).toUpperCase(),
+      name: cleanName,
+      handle: "",
+      tiktok: "",
+      facebook: "",
+      youtube: "",
+      niche: "Moda & Tendencias",
+      followers: "10K",
+      zone: "Buenos Aires, Argentina",
+      rating: "10",
+      completedJobs: 0,
+      fotoUrl: null,
+      bio: "",
+      responseTime: "< 2 horas",
+      completionRate: "100%",
+      verificado: false,
+      recomendadoMarcas: false,
+      topNicho: false,
+      services: DEFAULT_SERVICES,
+      portfolio: [],
+      condiciones: [],
+      banco: { alias: "", cbu: "", titular: cleanName, cuit: "", banco: "Mercado Pago" }
+    };
+  })();
+
+  const handleAuthSuccess = (u) => {
+    const finalUser = u || {
+      id: "guest_" + Math.random().toString(36).substring(2, 9),
+      role: "marca",
+      name: "Visitante",
+      email: "",
+      isAuthenticated: false,
+      isMaster: false,
+      is2FAVerified: false
+    };
+    setUser(finalUser);
+    if (u?.is2FAVerified || u?.isAuthenticated) {
+      try { localStorage.setItem("iosono_user_session", JSON.stringify(finalUser)); } catch (e) {}
+    } else {
+      try { localStorage.removeItem("iosono_user_session"); } catch (e) {}
+    }
+    if (u?.is2FAVerified) {
+      nav("admin");
+    } else if (u?.justRegistered && u?.role === "influencer") {
+      nav("editor_perfil");
+    } else {
+      nav("buscador");
+    }
+  };
+
+  const NAV_ITEMS = user?.role === "influencer" ? [
     { id:"campanas", icon:"ti-briefcase", label:"Mis Propuestas", badge: campañas.filter(c => c.estado === "propuesta_pendiente").length },
-    { id:"editor_perfil", icon:"ti-user", label:"Mi Media Kit" },
+    { id:"editor_perfil", icon:"ti-user-edit", label:"Mi Media Kit" },
     { id:"buscador", icon:"ti-users", label:"Explorar" },
-    { id:"admin",    icon:"ti-shield-lock", label:"Admin", badge: reclamosPendientes },
-    { id:"login",    icon:"ti-shield-check", label:"Seguridad 2FA" }
+    ...(user?.is2FAVerified ? [{ id:"admin", icon:"ti-shield-lock", label:"Admin", badge: reclamosPendientes }] : []),
+    { id:"login", icon: user?.is2FAVerified ? "ti-shield-check" : "ti-user", label: user?.is2FAVerified ? "Daniel (2FA)" : (user?.isAuthenticated ? "Mi Cuenta" : "Ingresar") }
   ] : [
-    { id:"buscador", icon:"ti-search", label:"Explorar Creadores" },
+    { id:"buscador", icon:"ti-search", label:"Explorar" },
     { id:"campanas", icon:"ti-briefcase", label:"Mis Campañas" },
-    { id:"admin",    icon:"ti-shield-lock", label:"Admin", badge: reclamosPendientes },
-    { id:"login",    icon:"ti-user", label: user?.is2FAVerified ? "Daniel (2FA)" : "Ingresar" }
+    ...(user?.is2FAVerified ? [{ id:"admin", icon:"ti-shield-lock", label:"Admin", badge: reclamosPendientes }] : []),
+    { id:"login", icon: user?.is2FAVerified ? "ti-shield-check" : "ti-user", label: user?.is2FAVerified ? "Daniel (2FA)" : (user?.isAuthenticated ? "Mi Cuenta" : "Ingresar") }
   ];
 
   return (
     <>
       <style>{styles}</style>
       <div className="app">
-        {/* Barra superior con selector de rol para probar */}
+        {/* Barra superior: Admin solo visible para Daniel Monaldi tras verificar 2FA */}
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 0 8px", borderBottom:"0.5px solid var(--border2)", marginBottom:10 }}>
           <div style={{ fontFamily:"var(--font-display)", fontSize:22, fontWeight:700, cursor:"pointer" }} onClick={() => nav("buscador")}>
             <span style={{ color:"var(--purple-lt)", fontStyle:"italic" }}>Io</span> Sono
           </div>
-          <button
-            className={`pill ${screen==="admin"?"pill-purple":"pill-gray"}`}
-            style={{ cursor:"pointer", border:"none", background: screen==="admin"?"var(--purple)":"var(--bg2)", color: screen==="admin"?"#fff":"var(--purple-lt)", fontSize:11, padding:"5px 10px" }}
-            onClick={() => {
-              if (!user?.is2FAVerified) {
-                nav("login");
-              } else {
+          {user?.is2FAVerified ? (
+            <button
+              className={`pill ${screen==="admin"?"pill-purple":"pill-gray"}`}
+              style={{ cursor:"pointer", border:"none", background: screen==="admin"?"var(--purple)":"var(--bg2)", color: screen==="admin"?"#fff":"var(--purple-lt)", fontSize:11, padding:"5px 10px" }}
+              onClick={() => {
                 setUser(prev => ({ ...prev, role:"admin" }));
                 nav("admin");
-              }
-            }}
-          >
-            👑 Panel Admin {reclamosPendientes > 0 ? `(${reclamosPendientes})` : ""}
-          </button>
+              }}
+            >
+              👑 Panel Admin {reclamosPendientes > 0 ? `(${reclamosPendientes})` : ""}
+            </button>
+          ) : (
+            <button
+              className={`pill ${screen==="login"?"pill-purple":"pill-gray"}`}
+              style={{ cursor:"pointer", border:"0.5px solid var(--border)", background: screen==="login"?"var(--purple)":"var(--bg2)", color: screen==="login"?"#fff":"var(--text2)", fontSize:11, padding:"5px 10px" }}
+              onClick={() => nav("login")}
+            >
+              {user?.isAuthenticated ? `👤 ${user.name}` : "Ingresar / Crear cuenta"}
+            </button>
+          )}
         </div>
 
-        {/* ─── PESTAÑAS PRINCIPALES PERMANENTES: MODO MARCA VS MODO INFLUENCER ─── */}
+        {/* ─── PESTAÑAS PRINCIPALES: MODO MARCA VS MODO INFLUENCER (ABIERTAS AL PÚBLICO) ─── */}
         <div style={{
           display: "grid",
           gridTemplateColumns: "1fr 1fr",
@@ -5428,8 +5753,8 @@ export default function IoSono() {
               transition: "all 0.2s"
             }}
           >
-            <i className={user?.is2FAVerified ? "ti ti-sparkles" : "ti ti-lock"} style={{ fontSize: 18 }} />
-            <span>✨ Soy INFLUENCER {!user?.is2FAVerified && "🔒"}</span>
+            <i className="ti ti-sparkles" style={{ fontSize: 18 }} />
+            <span>✨ Soy INFLUENCER</span>
           </button>
         </div>
 
@@ -5442,7 +5767,8 @@ export default function IoSono() {
         )}
         {screen === "editor_perfil" && (
           <CreatorProfileEditor
-            influencer={influencers.find(inf => inf.id === "c6a28bf8-46ea-47b7-b937-503382a4a471") || influencers[0]}
+            key={activeCreatorInf.id}
+            influencer={activeCreatorInf}
             onSave={handleUpdateInfluencer}
             onPreview={(updated) => nav("profile", updated)}
             onNav={nav}
@@ -5469,45 +5795,28 @@ export default function IoSono() {
           />
         )}
         {screen === "admin" && (
-          <AdminDashboard
-            user={user}
-            campañas={campañas}
-            onUpdateCampaña={handleUpdateCampaña}
-            onNav={nav}
-            influencersList={influencers}
-          />
-        )}
-        {screen === "login" && (
-          user?.role === "influencer" && user?.is2FAVerified ? (
-            <CreatorProfileEditor
-              influencer={influencers.find(inf => inf.usuarioId === user.id || inf.name === user.name) || influencers[0]}
-              onSave={handleUpdateInfluencer}
-              onPreview={(updated) => nav("profile", updated)}
+          user?.is2FAVerified ? (
+            <AdminDashboard
+              user={user}
+              campañas={campañas}
+              onUpdateCampaña={handleUpdateCampaña}
               onNav={nav}
+              influencersList={influencers}
             />
           ) : (
             <Login
               onNav={nav}
-              onLogin={(u) => {
-                const finalUser = u || {
-                  id: "guest_" + Math.random().toString(36).substring(2, 9),
-                  role: "marca",
-                  name: "Visitante",
-                  email: "",
-                  isMaster: false,
-                  is2FAVerified: false
-                };
-                setUser(finalUser);
-                if (u?.is2FAVerified) {
-                  try { localStorage.setItem("iosono_user_session", JSON.stringify(u)); } catch (e) {}
-                } else {
-                  try { localStorage.removeItem("iosono_user_session"); } catch (e) {}
-                }
-                nav("buscador");
-              }}
+              onLogin={handleAuthSuccess}
               user={user}
             />
           )
+        )}
+        {screen === "login" && (
+          <Login
+            onNav={nav}
+            onLogin={handleAuthSuccess}
+            user={user}
+          />
         )}
 
         {/* Pie de Página Oficial con Legales */}
