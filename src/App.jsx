@@ -1,5 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { supabase } from "./supabase";
+import {
+  supabase,
+  fetchInfluencersFromCloud,
+  upsertInfluencerToCloud,
+  fetchCampanasFromCloud,
+  upsertCampanaToCloud,
+  upsertUsuarioToCloud
+} from "./supabase";
 
 // Credenciales Maestras Exclusivas de Daniel Monaldi
 const MASTER_USERNAME = "danielmonaldi";
@@ -5072,6 +5079,13 @@ function Login({ onNav, onLogin, user }) {
       if (data?.user?.id) userId = data.user.id;
     } catch {}
 
+    upsertUsuarioToCloud({
+      id: userId,
+      nombre: cleanName,
+      email: cleanEmail,
+      rol: regRole
+    });
+
     const newAcc = {
       id: userId,
       name: cleanName,
@@ -5547,28 +5561,76 @@ export default function IoSono() {
     try { localStorage.setItem("iosono_influencers_v1", JSON.stringify(influencers)); } catch {}
   }, [influencers]);
 
-  const handleUpdateInfluencer = (updatedInf) => {
-    setInfluencers(prev => {
-      const exists = prev.some(inf => inf.id === updatedInf.id);
-      if (exists) {
-        return prev.map(inf => inf.id === updatedInf.id ? updatedInf : inf);
+  // Sincronización automática inicial con Supabase (cuando la base esté conectada)
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [cloudInfs, cloudCamps] = await Promise.all([
+        fetchInfluencersFromCloud(),
+        fetchCampanasFromCloud()
+      ]);
+      if (!active) return;
+
+      if (cloudInfs && cloudInfs.length > 0) {
+        setInfluencers(prev => {
+          const map = new Map();
+          prev.forEach(item => map.set(item.id, item));
+          cloudInfs.forEach(item => map.set(item.id, item));
+          return Array.from(map.values());
+        });
       }
-      return [{ ...updatedInf, initials: (updatedInf.name || "CR").slice(0, 2).toUpperCase() }, ...prev];
+
+      if (cloudCamps && cloudCamps.length > 0) {
+        setCampañas(prev => {
+          const map = new Map();
+          prev.forEach(item => map.set(item.id, item));
+          cloudCamps.forEach(item => map.set(item.id, item));
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
+          );
+        });
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const handleUpdateInfluencer = (updatedInf) => {
+    const finalInf = {
+      ...updatedInf,
+      initials: updatedInf.initials || (updatedInf.name || "CR").slice(0, 2).toUpperCase()
+    };
+    setInfluencers(prev => {
+      const exists = prev.some(inf => inf.id === finalInf.id);
+      if (exists) {
+        return prev.map(inf => inf.id === finalInf.id ? finalInf : inf);
+      }
+      return [finalInf, ...prev];
     });
+    upsertInfluencerToCloud(finalInf);
   };
 
   const nav = (to, data=null) => { setScreen(to); setScreenData(data); window.scrollTo(0,0); };
 
   const handleCampañaCreada = (nueva) => {
     setCampañas(prev => [nueva, ...prev]);
+    upsertCampanaToCloud(nueva);
   };
 
   const handleUpdateCampaña = (actualizada) => {
     setCampañas(prev => prev.map(c => c.id === actualizada.id ? actualizada : c));
+    upsertCampanaToCloud(actualizada);
   };
 
   const handleRatingSubmit = async (reseña) => {
-    setCampañas(prev => prev.map(c => c.id === reseña.campana_id ? { ...c, estado:"finalizado", resena: reseña } : c));
+    let updatedCamp = null;
+    setCampañas(prev => prev.map(c => {
+      if (c.id === reseña.campana_id) {
+        updatedCamp = { ...c, estado:"finalizado", resena: reseña };
+        return updatedCamp;
+      }
+      return c;
+    }));
+    if (updatedCamp) upsertCampanaToCloud(updatedCamp);
   };
 
   const reclamosPendientes = campañas.filter(c => c.estado === "cancelacion_en_revision" || c.estado === "disputa").length;
