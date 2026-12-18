@@ -8,77 +8,9 @@ import {
   upsertUsuarioToCloud
 } from "./supabase";
 
-// Credenciales Maestras Exclusivas de Daniel Monaldi
-const MASTER_USERNAME = "danielmonaldi";
-const MASTER_PASSWORD = "genova";
-const MASTER_2FA_SECRET = "IOSONODANIELKEYS"; // Clave Base32 permanente (solo letras A-Z estándar RFC 4648)
-
-// Credenciales oficiales de Mercado Pago de Daniel Monaldi (Io Sono)
-const MP_PUBLIC_KEY = "APP_USR-38be8ac3-fded-4fac-a1c5-fd912aabb3fd";
-const MP_ACCESS_TOKEN = "APP_USR-1712623438230795-111409-a77b5e8c5ac3ce73522eee48ca6631de-3845422384";
-const TASA_DOLAR_ARS = 1400; // Cotización para conversión transparente USD -> ARS en Mercado Pago
-
-// Algoritmo RFC 6238 para verificar el código de 6 dígitos de Google Authenticator
-function base32toUint8Array(base32) {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (let i = 0; i < base32.length; i++) {
-    const val = chars.indexOf(base32.charAt(i).toUpperCase());
-    if (val === -1) continue;
-    bits += val.toString(2).padStart(5, "0");
-  }
-  const bytes = [];
-  for (let i = 0; i + 8 <= bits.length; i += 8) {
-    bytes.push(parseInt(bits.substr(i, 8), 2));
-  }
-  return new Uint8Array(bytes);
-}
-
-async function verifyGoogleAuthCode(token, secret = MASTER_2FA_SECRET) {
-  try {
-    const cleanToken = String(token || "").replace(/\s+/g, "").trim();
-    if (cleanToken.length !== 6) return false;
-
-    const subtle = window.crypto?.subtle;
-    if (!subtle) return false;
-
-    const timeStep = 30;
-    const epoch = Math.floor(Date.now() / 1000);
-    const currentCounter = Math.floor(epoch / timeStep);
-    const keyData = base32toUint8Array(secret);
-
-    const cryptoKey = await subtle.importKey(
-      "raw",
-      keyData,
-      { name: "HMAC", hash: "SHA-1" },
-      false,
-      ["sign"]
-    );
-
-    // Permitir ventana actual +- 1 intervalo de 30s para absorber desfases de reloj
-    for (const offset of [0, -1, 1, -2, 2]) {
-      const counter = currentCounter + offset;
-      const buffer = new ArrayBuffer(8);
-      const view = new DataView(buffer);
-      view.setBigUint64(0, BigInt(counter));
-
-      const signature = await subtle.sign("HMAC", cryptoKey, buffer);
-      const sigBytes = new Uint8Array(signature);
-      const sigOffset = sigBytes[sigBytes.length - 1] & 0x0f;
-      const sigView = new DataView(sigBytes.buffer, sigOffset, 4);
-      const code = (sigView.getUint32(0) & 0x7fffffff) % 1000000;
-      const codeStr = code.toString().padStart(6, "0");
-
-      if (codeStr === cleanToken) {
-        return true;
-      }
-    }
-    return false;
-  } catch (err) {
-    console.error("Error verificando código 2FA:", err);
-    return false;
-  }
-}
+// Cotización para conversión transparente USD -> ARS en Mercado Pago
+// (Las credenciales privadas de Admin, 2FA y MP Access Token viven únicamente en el servidor Vercel /api)
+const TASA_DOLAR_ARS = 1400;
 
 const styles = `
   @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,700&display=swap');
@@ -1065,6 +997,7 @@ function Checkout({ data, onNav, user, onCampañaCreada, onOpenTerminos }) {
   const [metodoPago, setMetodoPago] = useState("mercadopago"); // "mercadopago" | "saldo"
   const [mpModalOpen, setMpModalOpen] = useState(false);
   const [mpProcessing, setMpProcessing] = useState(false);
+  const [mpError, setMpError] = useState("");
   const [aceptaTerminos, setAceptaTerminos] = useState(true);
   const [emailEnviado, setEmailEnviado] = useState(false);
 
@@ -1105,15 +1038,12 @@ function Checkout({ data, onNav, user, onCampañaCreada, onOpenTerminos }) {
     procesarCreacionCampaña();
   };
 
-  const procesarCreacionCampaña = (mpPaymentId = null) => {
-    setCreando(true);
-
+  const buildCampaignDraft = (mpPaymentId = null, estadoInicial = "propuesta_pendiente", mpStatus = "in_escrow_authorized") => {
     const activeUser = user || {
-      id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
+      id: "guest_" + Date.now(),
       role: "marca",
-      name: "Daniel Monaldi",
-      email: "danielmonaldi@gmail.com",
-      isMaster: true
+      name: "Marca",
+      email: ""
     };
 
     const restriccionesFinal = modoCondicion === "libre"
@@ -1123,10 +1053,10 @@ function Checkout({ data, onNav, user, onCampañaCreada, onOpenTerminos }) {
           ...(customRestriction.trim() ? [`Detalle de la marca: ${customRestriction.trim()}`] : [])
         ];
 
-    const nuevaCampaña = {
+    return {
       id: "camp_" + Date.now(),
-      marca_id: activeUser.id || "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
-      marca_nombre: activeUser.name || "Daniel Monaldi",
+      marca_id: activeUser.id || "marca_" + Date.now(),
+      marca_nombre: activeUser.name && activeUser.name !== "Visitante" ? activeUser.name : "Marca Contratante",
       influencer_id: inf.id,
       influencer_usuario_id: inf.usuarioId,
       influencer_nombre: inf.name,
@@ -1137,25 +1067,55 @@ function Checkout({ data, onNav, user, onCampañaCreada, onOpenTerminos }) {
       moneda: "USD",
       monto_ars: totalEnPesos,
       mp_payment_id: mpPaymentId || "MP-RET-" + Math.floor(100000000 + Math.random() * 900000000),
-      mp_status: "in_escrow_authorized",
+      mp_status: mpStatus,
       restricciones: restriccionesFinal,
-      estado: "propuesta_pendiente",
+      estado: estadoInicial,
       plazo_horas: 72,
       created_at: new Date().toISOString()
     };
+  };
 
+  const procesarCreacionCampaña = (mpPaymentId = null) => {
+    setCreando(true);
+    const nuevaCampaña = buildCampaignDraft(mpPaymentId, "propuesta_pendiente", "in_escrow_authorized");
     onCampañaCreada(nuevaCampaña);
     setCreando(false);
     setMpModalOpen(false);
     setPagoConfirmado(true);
   };
 
-  const simularPagoMercadoPago = () => {
+  const iniciarPagoMercadoPago = async () => {
     setMpProcessing(true);
-    setTimeout(() => {
+    setMpError("");
+    const pendingCamp = buildCampaignDraft(null, "pendiente_pago", "pending");
+
+    try {
+      const res = await fetch("/api/mercadopago", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          campId: pendingCamp.id,
+          title: `Io Sono Escrow · ${service.name} (${inf.name})`,
+          amountArs: totalEnPesos,
+          payerEmail: user?.email || "",
+          origin: window.location.origin
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.init_point) {
+        setMpError(json?.error || "No se pudo conectar con Mercado Pago en este momento.");
+        setMpProcessing(false);
+        return;
+      }
+
+      try {
+        localStorage.setItem("iosono_pending_mp_camp", JSON.stringify(pendingCamp));
+      } catch {}
+      window.location.href = json.init_point;
+    } catch {
+      setMpError("No se pudo conectar con el servidor de pagos. Verificá tu conexión o intentá más tarde.");
       setMpProcessing(false);
-      procesarCreacionCampaña("MP-REAL-" + Date.now());
-    }, 1800);
+    }
   };
 
   if (pagoConfirmado) {
@@ -1497,9 +1457,15 @@ function Checkout({ data, onNav, user, onCampañaCreada, onOpenTerminos }) {
             </div>
 
             <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+              {mpError && (
+                <div style={{ background:"var(--red-bg)", border:"0.5px solid var(--red-border)", padding:"10px 12px", borderRadius:"var(--radius-sm)", fontSize:12, color:"var(--red)" }}>
+                  ⚠️ {mpError}
+                </div>
+              )}
+
               <button
                 className="btn btn-full"
-                onClick={simularPagoMercadoPago}
+                onClick={iniciarPagoMercadoPago}
                 disabled={mpProcessing}
                 style={{ background:"#009ee3", color:"#fff", fontWeight:700, fontSize:14, padding:"13px" }}
               >
@@ -4986,9 +4952,26 @@ function Login({ onNav, onLogin, user }) {
       return;
     }
 
-    // Acceso exclusivo del Creador (Daniel Monaldi) -> solicita 2FA Google Authenticator
-    if (cleanUser === MASTER_USERNAME && pass === MASTER_PASSWORD) {
-      setStep("2fa");
+    // Validación segura en el servidor para acceso exclusivo de Daniel Monaldi (sin claves en el navegador)
+    if (!cleanUser.includes("@")) {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/admin-auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ step: "credentials", username: cleanUser, password: pass })
+        });
+        const data = await res.json();
+        setLoading(false);
+        if (res.ok && data?.requires2FA) {
+          setStep("2fa");
+          return;
+        }
+        setError(data?.error || "Usuario o contraseña incorrectos.");
+      } catch {
+        setLoading(false);
+        setError("No se pudo conectar con el servidor de autenticación.");
+      }
       return;
     }
 
@@ -5052,11 +5035,18 @@ function Login({ onNav, onLogin, user }) {
       setError("Ingresá un email válido (ej: tu@email.com).");
       return;
     }
-    if (pass.length < 6) {
-      setError("La contraseña debe tener al menos 6 caracteres.");
+
+    // Protección contra claves débiles o filtradas
+    const weakPasswords = ["123456", "12345678", "123456789", "password", "qwerty", "admin123", "iosono123", "contraseña"];
+    if (pass.length < 8 || !/[a-zA-Z]/.test(pass) || !/\d/.test(pass)) {
+      setError("Usá una contraseña segura de al menos 8 caracteres que combine letras y números.");
       return;
     }
-    if (cleanEmail === MASTER_USERNAME || cleanEmail === "danielmonaldi@gmail.com") {
+    if (weakPasswords.includes(pass.toLowerCase())) {
+      setError("Esa contraseña aparece en listas de claves filtradas. Elegí una más segura.");
+      return;
+    }
+    if (cleanEmail === "danielmonaldi@gmail.com") {
       setError("Ese correo está reservado. Usá otro email para registrarte.");
       return;
     }
@@ -5121,22 +5111,28 @@ function Login({ onNav, onLogin, user }) {
     }
 
     setLoading(true);
-    const isValid = await verifyGoogleAuthCode(cleanCode, MASTER_2FA_SECRET);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/admin-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          step: "2fa",
+          username: username.trim().toLowerCase(),
+          password: pass,
+          code: cleanCode
+        })
+      });
+      const data = await res.json();
+      setLoading(false);
 
-    if (isValid) {
-      const masterUser = {
-        id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
-        role: "admin",
-        name: "Daniel Monaldi",
-        email: "danielmonaldi@gmail.com",
-        isAuthenticated: true,
-        isMaster: true,
-        is2FAVerified: true
-      };
-      onLogin(masterUser);
-    } else {
-      setError("Código de Google Authenticator inválido o expirado. Verificá el código actual en la app.");
+      if (res.ok && data?.ok && data?.user) {
+        onLogin(data.user);
+      } else {
+        setError(data?.error || "Código de Google Authenticator inválido o expirado.");
+      }
+    } catch {
+      setLoading(false);
+      setError("No se pudo verificar el código 2FA con el servidor.");
     }
   };
 
@@ -5381,7 +5377,7 @@ function Login({ onNav, onLogin, user }) {
               />
             </div>
             <div className="field">
-              <label>Contraseña (mínimo 6 caracteres)</label>
+              <label>Contraseña (mínimo 8 caracteres, letras y números)</label>
               <input
                 type="password"
                 placeholder="••••••••"
@@ -5562,6 +5558,38 @@ export default function IoSono() {
   useEffect(() => {
     try { localStorage.setItem("iosono_influencers_v1", JSON.stringify(influencers)); } catch {}
   }, [influencers]);
+
+  // Procesar regreso desde Mercado Pago Checkout Pro (?mp_status=approved&camp_id=...)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const mpStatus = params.get("mp_status");
+      const campId = params.get("camp_id");
+      const paymentId = params.get("payment_id") || params.get("collection_id");
+
+      if (mpStatus === "approved" && campId) {
+        const savedRaw = localStorage.getItem("iosono_pending_mp_camp");
+        if (savedRaw) {
+          const pending = JSON.parse(savedRaw);
+          if (pending?.id === campId) {
+            const confirmed = {
+              ...pending,
+              estado: "propuesta_pendiente",
+              mp_status: "in_escrow_authorized",
+              mp_payment_id: paymentId || pending.mp_payment_id
+            };
+            setCampañas(prev => [confirmed, ...prev.filter(c => c.id !== campId)]);
+            upsertCampanaToCloud(confirmed);
+            localStorage.removeItem("iosono_pending_mp_camp");
+            setScreen("campanas");
+          }
+        }
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } else if (mpStatus) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    } catch {}
+  }, []);
 
   // Sincronización automática inicial con Supabase (cuando la base esté conectada)
   useEffect(() => {
