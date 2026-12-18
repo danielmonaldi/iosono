@@ -10,7 +10,7 @@ export const supabase = createClient(supabaseUrl, supabaseKey);
 export async function fetchInfluencersFromCloud() {
   try {
     const { data, error } = await supabase
-      .from('influencers')
+      .from('creator_profiles')
       .select('*')
       .order('updated_at', { ascending: false });
     if (error || !Array.isArray(data)) return null;
@@ -43,7 +43,7 @@ export async function upsertInfluencerToCloud(inf) {
       data: inf,
       updated_at: new Date().toISOString(),
     };
-    const { error } = await supabase.from('influencers').upsert(payload, { onConflict: 'id' });
+    const { error } = await supabase.from('creator_profiles').upsert(payload, { onConflict: 'id' });
     return !error;
   } catch {
     return false;
@@ -53,7 +53,7 @@ export async function upsertInfluencerToCloud(inf) {
 export async function fetchCampanasFromCloud() {
   try {
     const { data, error } = await supabase
-      .from('campanas')
+      .from('marketplace_campaigns')
       .select('*')
       .order('created_at', { ascending: false });
     if (error || !Array.isArray(data)) return null;
@@ -92,7 +92,7 @@ export async function upsertCampanaToCloud(camp) {
       created_at: camp.created_at || new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
-    const { error } = await supabase.from('campanas').upsert(payload, { onConflict: 'id' });
+    const { error } = await supabase.from('marketplace_campaigns').upsert(payload, { onConflict: 'id' });
     return !error;
   } catch {
     return false;
@@ -108,7 +108,6 @@ export async function upsertUsuarioToCloud({ id, nombre, email, rol }) {
         nombre: nombre || email,
         email: email.toLowerCase(),
         rol: rol || 'marca',
-        updated_at: new Date().toISOString(),
       },
       { onConflict: 'id' }
     );

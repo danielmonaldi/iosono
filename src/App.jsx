@@ -5068,7 +5068,9 @@ function Login({ onNav, onLogin, user }) {
     }
 
     setLoading(true);
-    let userId = "usr_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+    let userId = typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : "usr_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
 
     try {
       const { data } = await supabase.auth.signUp({
@@ -5575,7 +5577,10 @@ export default function IoSono() {
         setInfluencers(prev => {
           const map = new Map();
           prev.forEach(item => map.set(item.id, item));
-          cloudInfs.forEach(item => map.set(item.id, item));
+          cloudInfs.forEach(item => {
+            const existing = map.get(item.id) || {};
+            map.set(item.id, { ...existing, ...item });
+          });
           return Array.from(map.values());
         });
       }
@@ -5584,7 +5589,10 @@ export default function IoSono() {
         setCampañas(prev => {
           const map = new Map();
           prev.forEach(item => map.set(item.id, item));
-          cloudCamps.forEach(item => map.set(item.id, item));
+          cloudCamps.forEach(item => {
+            const existing = map.get(item.id) || {};
+            map.set(item.id, { ...existing, ...item });
+          });
           return Array.from(map.values()).sort(
             (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
           );
