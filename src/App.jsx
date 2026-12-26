@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   supabase,
+  uploadMediaFile,
   fetchInfluencersFromCloud,
   upsertInfluencerToCloud,
   fetchCampanasFromCloud,
@@ -136,6 +137,43 @@ const styles = `
   .category-chip:hover { border-color:var(--purple); color:var(--text); }
   .category-chip.active { background:var(--purple); color:#fff; border-color:var(--purple); font-weight:600; }
   .trust-banner { background:radial-gradient(ellipse at top left, #1d1230, #110c1c); border:1px solid #4a2882; border-radius:var(--radius); padding:14px 16px; margin-bottom:14px; }
+
+  /* Estilo App Moderna & Showcase */
+  .app-showcase {
+    background: linear-gradient(135deg, rgba(124,58,237,0.22) 0%, rgba(16,185,129,0.14) 55%, rgba(23,21,32,0.95) 100%);
+    border: 1.5px solid rgba(167,139,250,0.4);
+    border-radius: 22px;
+    padding: 18px 16px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 14px 36px rgba(124,58,237,0.22), inset 0 1px 0 rgba(255,255,255,0.12);
+  }
+  .app-showcase-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(16,185,129,0.16);
+    border: 1px solid rgba(52,211,153,0.45);
+    color: var(--green);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 100px;
+    margin-bottom: 10px;
+  }
+  .metric-gallery { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+  .metric-shot-card {
+    background: rgba(15,14,21,0.85);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.18s, border-color 0.18s;
+  }
+  .metric-shot-card:hover { transform: translateY(-2px); border-color: var(--purple-lt); }
 `;
 
 const RESTRICTIONS_PRESET = [
@@ -2366,88 +2404,125 @@ function ViralSelector({ virales = {} }) {
 }
 
 // ─── DEMOGRAFÍA Y MÉTRICAS DE AUDIENCIA AUDITADAS (MEDIA KIT) ────────────────
-function AudienceMetricsView({ metricas, redes }) {
+function AudienceMetricsView({ metricas, redes, capturas = [] }) {
+  const [zoomCaptura, setZoomCaptura] = useState(null);
   const m = metricas || {
-    genero: { hombres: 68, mujeres: 32 },
-    edades: [ { rango: "18-24", pct: 36 }, { rango: "25-34", pct: 48 }, { rango: "35-44", pct: 12 }, { rango: "45+", pct: 4 } ],
-    ciudades: [ { ciudad: "CABA & GBA", pct: 54 }, { ciudad: "Córdoba", pct: 16 }, { ciudad: "Rosario / Santa Fe", pct: 12 }, { ciudad: "Otras provincias", pct: 18 } ],
-    alcance_mensual: "850.000+ cuentas alcanzadas",
-    engagement_promedio: "7.9% engagement verificado"
+    genero: { hombres: 50, mujeres: 50 },
+    edades: [ { rango: "18-24", pct: 35 }, { rango: "25-34", pct: 45 }, { rango: "35-44", pct: 15 }, { rango: "45+", pct: 5 } ],
+    ciudades: [ { ciudad: "CABA & GBA", pct: 55 }, { ciudad: "Córdoba", pct: 15 }, { ciudad: "Rosario / Santa Fe", pct: 12 }, { ciudad: "Otras provincias", pct: 18 } ],
+    alcance_mensual: "Pendiente de actualización",
+    engagement_promedio: "Verificado en perfil"
   };
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+      {/* Capturas de Métricas subidas por el creador */}
+      {capturas && capturas.length > 0 && (
+        <div style={{ background:"linear-gradient(135deg, rgba(16,185,129,0.12), rgba(124,58,237,0.08))", border:"1px solid rgba(52,211,153,0.35)", borderRadius:"var(--radius)", padding:"14px" }}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+              <i className="ti ti-photo-check" style={{ color:"var(--green)", fontSize:18 }} />
+              <span style={{ fontSize:13, fontWeight:700, color:"#fff" }}>Capturas de Métricas Reales ({capturas.length})</span>
+            </div>
+            <span style={{ fontSize:10, color:"var(--green)" }}>Tocá para ampliar</span>
+          </div>
+          <div className="metric-gallery">
+            {capturas.map((cap, i) => (
+              <div key={cap.id || i} className="metric-shot-card" onClick={() => setZoomCaptura(cap)}>
+                <img src={cap.imageUrl} alt={cap.titulo || "Métrica"} style={{ width:"100%", height:120, objectFit:"cover", display:"block" }} />
+                <div style={{ padding:"8px 10px" }}>
+                  <div style={{ fontSize:11, fontWeight:700, color:"#fff", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
+                    {cap.titulo || "Captura de Insights"}
+                  </div>
+                  <div style={{ fontSize:10, color:"var(--purple-lt)", marginTop:2 }}>{cap.red || "Instagram"}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {zoomCaptura && (
+        <div className="modal-overlay" onClick={() => setZoomCaptura(null)}>
+          <div className="modal-card" style={{ maxWidth:520, padding:16 }} onClick={e => e.stopPropagation()}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+              <div>
+                <div style={{ fontSize:15, fontWeight:700 }}>{zoomCaptura.titulo || "Captura de Métricas"}</div>
+                <div style={{ fontSize:11, color:"var(--purple-lt)" }}>{zoomCaptura.red || "Red social"}</div>
+              </div>
+              <button onClick={() => setZoomCaptura(null)} style={{ background:"transparent", border:"none", color:"var(--text2)", fontSize:20, cursor:"pointer" }}>✕</button>
+            </div>
+            <img src={zoomCaptura.imageUrl} alt={zoomCaptura.titulo} style={{ width:"100%", maxHeight:"70vh", objectFit:"contain", borderRadius:"10px", background:"#000" }} />
+          </div>
+        </div>
+      )}
+
       {/* Resumen de Métricas Globales */}
       <div className="grid-2">
         <div style={{ background:"var(--bg2)", padding:"12px 14px", borderRadius:"var(--radius)", border:"0.5px solid var(--border)" }}>
           <div style={{ fontSize:11, color:"var(--text2)", textTransform:"uppercase", letterSpacing:"0.04em" }}>Alcance Mensual Total</div>
-          <div style={{ fontSize:18, fontWeight:700, color:"var(--green)", marginTop:4 }}>{m.alcance_mensual}</div>
+          <div style={{ fontSize:16, fontWeight:700, color:"var(--green)", marginTop:4 }}>{m.alcance_mensual}</div>
           <div style={{ fontSize:10, color:"var(--text2)", marginTop:2 }}>En todas las plataformas activas</div>
         </div>
         <div style={{ background:"var(--bg2)", padding:"12px 14px", borderRadius:"var(--radius)", border:"0.5px solid var(--border)" }}>
           <div style={{ fontSize:11, color:"var(--text2)", textTransform:"uppercase", letterSpacing:"0.04em" }}>Engagement Promedio</div>
-          <div style={{ fontSize:18, fontWeight:700, color:"var(--purple-lt)", marginTop:4 }}>{m.engagement_promedio}</div>
+          <div style={{ fontSize:16, fontWeight:700, color:"var(--purple-lt)", marginTop:4 }}>{m.engagement_promedio}</div>
           <div style={{ fontSize:10, color:"var(--text2)", marginTop:2 }}>Interacción real por post / video</div>
         </div>
       </div>
 
       {/* Desglose de Género */}
-      <div style={{ background:"var(--bg2)", padding:"12px 14px", borderRadius:"var(--radius)", border:"0.5px solid var(--border)" }}>
-        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
-          <span style={{ fontSize:12, fontWeight:600 }}>Distribución por Género</span>
-          <span style={{ fontSize:11, color:"var(--text2)" }}>Hombres: {m.genero.hombres}% · Mujeres: {m.genero.mujeres}%</span>
+      {m.genero && (
+        <div style={{ background:"var(--bg2)", padding:"12px 14px", borderRadius:"var(--radius)", border:"0.5px solid var(--border)" }}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+            <span style={{ fontSize:12, fontWeight:600 }}>Distribución por Género</span>
+            <span style={{ fontSize:11, color:"var(--text2)" }}>Hombres: {m.genero.hombres}% · Mujeres: {m.genero.mujeres}%</span>
+          </div>
+          <div style={{ height:8, width:"100%", background:"rgba(255,255,255,0.08)", borderRadius:100, overflow:"hidden", display:"flex" }}>
+            <div style={{ width:`${m.genero.hombres}%`, background:"#3b82f6" }} title={`Hombres ${m.genero.hombres}%`} />
+            <div style={{ width:`${m.genero.mujeres}%`, background:"#ec4899" }} title={`Mujeres ${m.genero.mujeres}%`} />
+          </div>
+          <div style={{ display:"flex", gap:16, marginTop:8, fontSize:11 }}>
+            <span style={{ color:"#60a5fa" }}>● Hombres ({m.genero.hombres}%)</span>
+            <span style={{ color:"#f472b6" }}>● Mujeres ({m.genero.mujeres}%)</span>
+          </div>
         </div>
-        <div style={{ height:8, width:"100%", background:"rgba(255,255,255,0.08)", borderRadius:100, overflow:"hidden", display:"flex" }}>
-          <div style={{ width:`${m.genero.hombres}%`, background:"#3b82f6" }} title={`Hombres ${m.genero.hombres}%`} />
-          <div style={{ width:`${m.genero.mujeres}%`, background:"#ec4899" }} title={`Mujeres ${m.genero.mujeres}%`} />
-        </div>
-        <div style={{ display:"flex", gap:16, marginTop:8, fontSize:11 }}>
-          <span style={{ color:"#60a5fa" }}>● Hombres ({m.genero.hombres}%)</span>
-          <span style={{ color:"#f472b6" }}>● Mujeres ({m.genero.mujeres}%)</span>
-        </div>
-      </div>
+      )}
 
       {/* Rangos de Edad */}
-      <div style={{ background:"var(--bg2)", padding:"12px 14px", borderRadius:"var(--radius)", border:"0.5px solid var(--border)" }}>
-        <div style={{ fontSize:12, fontWeight:600, marginBottom:10 }}>Rango Etario de la Comunidad</div>
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {m.edades.map((e, idx) => (
-            <div key={idx}>
-              <div style={{ display:"flex", justifyContent:"space-between", fontSize:11, marginBottom:3 }}>
-                <span style={{ color:"var(--text2)" }}>{e.rango} años</span>
-                <span style={{ fontWeight:600 }}>{e.pct}%</span>
+      {m.edades && (
+        <div style={{ background:"var(--bg2)", padding:"12px 14px", borderRadius:"var(--radius)", border:"0.5px solid var(--border)" }}>
+          <div style={{ fontSize:12, fontWeight:600, marginBottom:10 }}>Rango Etario de la Comunidad</div>
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {m.edades.map((e, idx) => (
+              <div key={idx}>
+                <div style={{ display:"flex", justifyContent:"space-between", fontSize:11, marginBottom:3 }}>
+                  <span style={{ color:"var(--text2)" }}>{e.rango} años</span>
+                  <span style={{ fontWeight:600 }}>{e.pct}%</span>
+                </div>
+                <div style={{ height:6, width:"100%", background:"rgba(255,255,255,0.06)", borderRadius:100, overflow:"hidden" }}>
+                  <div style={{ width:`${e.pct}%`, height:"100%", background:"var(--purple-lt)", borderRadius:100 }} />
+                </div>
               </div>
-              <div style={{ height:6, width:"100%", background:"rgba(255,255,255,0.06)", borderRadius:100, overflow:"hidden" }}>
-                <div style={{ width:`${e.pct}%`, height:"100%", background:"var(--purple-lt)", borderRadius:100 }} />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Ciudades Principales */}
-      <div style={{ background:"var(--bg2)", padding:"12px 14px", borderRadius:"var(--radius)", border:"0.5px solid var(--border)" }}>
-        <div style={{ fontSize:12, fontWeight:600, marginBottom:10 }}>Principales Ciudades y Provincias</div>
-        <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:8 }}>
-          {m.ciudades.map((c, idx) => (
-            <div key={idx} style={{ background:"var(--bg1)", padding:"8px 10px", borderRadius:"var(--radius-sm)", border:"0.5px solid var(--border)" }}>
-              <div style={{ fontSize:11, color:"var(--text2)" }}>{c.ciudad}</div>
-              <div style={{ fontSize:14, fontWeight:700, color:"var(--text)", marginTop:2 }}>{c.pct}%</div>
-            </div>
-          ))}
+      {m.ciudades && (
+        <div style={{ background:"var(--bg2)", padding:"12px 14px", borderRadius:"var(--radius)", border:"0.5px solid var(--border)" }}>
+          <div style={{ fontSize:12, fontWeight:600, marginBottom:10 }}>Principales Ciudades y Provincias</div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:8 }}>
+            {m.ciudades.map((c, idx) => (
+              <div key={idx} style={{ background:"var(--bg1)", padding:"8px 10px", borderRadius:"var(--radius-sm)", border:"0.5px solid var(--border)" }}>
+                <div style={{ fontSize:11, color:"var(--text2)" }}>{c.ciudad}</div>
+                <div style={{ fontSize:14, fontWeight:700, color:"var(--text)", marginTop:2 }}>{c.pct}%</div>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
-
-      {/* Capturas de Analytics Verificadas */}
-      <div style={{ background:"rgba(34,197,94,0.08)", border:"1px solid rgba(34,197,94,0.25)", padding:"12px 14px", borderRadius:"var(--radius)" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:4 }}>
-          <i className="ti ti-certificate" style={{ color:"var(--green)", fontSize:18 }} />
-          <span style={{ fontSize:12, fontWeight:700, color:"var(--green)" }}>Capturas de Pantalla Verificadas por Io Sono</span>
-        </div>
-        <div style={{ fontSize:11, color:"var(--text2)", lineHeight:1.5 }}>
-          Las estadísticas de Meta Insights y TikTok Analytics fueron contrastadas con capturas oficiales subidas por el creador y auditadas por el equipo de moderación.
-        </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -2557,12 +2632,16 @@ function Profile({ inf, onBack, onNav, user }) {
         </div>
       </div>
 
-      <div className="toggle-bar">
-        {["servicios", "material", "condiciones", "resenas"].map(t => (
-          <button key={t} className={`toggle-btn ${tab===t?"active":""}`} onClick={() => setTab(t)}>
-            {t === "servicios" ? "Catálogo y Tarifas" :
-             t === "material" ? "🎬 Material & Métricas" :
-             t === "condiciones" ? "Condiciones del Creador" : "Reseñas (10/10)"}
+      <div className="toggle-bar" style={{ overflowX:"auto" }}>
+        {[
+          { id:"servicios", label:"💵 Tarifas" },
+          { id:"portfolio", label:`🎬 Videos Marcas${inf.portfolio?.length ? ` (${inf.portfolio.length})` : ""}` },
+          { id:"material", label:`📊 Métricas${inf.capturas_metricas?.length ? ` (${inf.capturas_metricas.length})` : ""}` },
+          { id:"condiciones", label:"📌 Condiciones" },
+          { id:"resenas", label:"⭐ Reseñas" }
+        ].map(t => (
+          <button key={t.id} className={`toggle-btn ${tab===t.id?"active":""}`} onClick={() => setTab(t.id)} style={{ whiteSpace:"nowrap" }}>
+            {t.label}
           </button>
         ))}
       </div>
@@ -2624,40 +2703,50 @@ function Profile({ inf, onBack, onNav, user }) {
                 <i className="ti ti-video" style={{ color:"var(--purple-lt)", fontSize:20 }} />
                 <span>Video de Presentación a Marcas</span>
               </div>
-              <span className="pill pill-purple" style={{ fontSize:10 }}>🎤 Pitch Oficial · 45 seg</span>
+              <span className="pill pill-purple" style={{ fontSize:10 }}>🎤 Pitch Oficial</span>
             </div>
-            <div style={{ fontSize:12, color:"var(--text2)", marginBottom:12, lineHeight:1.5 }}>
-              {inf.video_presentacion?.descripcion || "Mirá a cámara cómo comunica, su dicción, estética y cómo presenta productos a su comunidad antes de contratar:"}
-            </div>
-            <DraftVideoPlayer
-              videoUrl={inf.video_presentacion?.videoUrl || "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"}
-              title={inf.video_presentacion?.titulo || `Presentación de ${inf.name}`}
-              nota="Video grabado directamente por el creador para Io Sono"
-            />
+            {inf.video_presentacion?.videoUrl ? (
+              <>
+                <div style={{ fontSize:12, color:"var(--text2)", marginBottom:12, lineHeight:1.5 }}>
+                  {inf.video_presentacion?.descripcion || "Mirá a cámara cómo comunica, su dicción, estética y cómo presenta productos a su comunidad antes de contratar:"}
+                </div>
+                <DraftVideoPlayer
+                  videoUrl={inf.video_presentacion.videoUrl}
+                  title={inf.video_presentacion?.titulo || `Presentación de ${inf.name}`}
+                  nota="Video cargado directamente por el creador en Io Sono"
+                />
+              </>
+            ) : (
+              <div style={{ fontSize:12, color:"var(--text2)", padding:"12px", background:"var(--bg2)", borderRadius:"var(--radius-sm)", textAlign:"center" }}>
+                El creador aún no subió su video de presentación.
+              </div>
+            )}
           </div>
 
           {/* 2. Video más viral por Red Social */}
-          <div className="card">
-            <div className="card-title">
-              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                <i className="ti ti-flame" style={{ color:"var(--amber)", fontSize:20 }} />
-                <span>Video más viral por red social</span>
+          {inf.virales_redes && (
+            <div className="card">
+              <div className="card-title">
+                <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                  <i className="ti ti-flame" style={{ color:"var(--amber)", fontSize:20 }} />
+                  <span>Video más viral por red social</span>
+                </div>
+                <span style={{ fontSize:10, color:"var(--text2)" }}>Métricas orgánicas verificadas</span>
               </div>
-              <span style={{ fontSize:10, color:"var(--text2)" }}>Métricas orgánicas verificadas</span>
+              <ViralSelector virales={inf.virales_redes} />
             </div>
-            <ViralSelector virales={inf.virales_redes} />
-          </div>
+          )}
 
-          {/* 3. Métricas y Estadísticas de Audiencia (Media Kit) */}
+          {/* 3. Métricas, Capturas Reales y Estadísticas de Audiencia */}
           <div className="card">
             <div className="card-title">
               <div style={{ display:"flex", alignItems:"center", gap:8 }}>
                 <i className="ti ti-chart-bar" style={{ color:"var(--green)", fontSize:20 }} />
-                <span>Media Kit y Demografía de Audiencia</span>
+                <span>Métricas, Capturas e Insights</span>
               </div>
-              <span className="pill pill-green" style={{ fontSize:10 }}>✓ Auditado por Io Sono</span>
+              <span className="pill pill-green" style={{ fontSize:10 }}>✓ Media Kit</span>
             </div>
-            <AudienceMetricsView metricas={inf.metricas_audiencia} redes={inf.redes} />
+            <AudienceMetricsView metricas={inf.metricas_audiencia} redes={inf.redes} capturas={inf.capturas_metricas} />
           </div>
         </div>
       )}
@@ -2718,16 +2807,8 @@ function Profile({ inf, onBack, onNav, user }) {
               ))}
             </div>
           ) : (
-            <div className="grid-2">
-              {[
-                { type:"Reel", brand:"Moda BA", reach:"48.2K vistas", eng:"6.4% eng" },
-                { type:"Post", brand:"Luce Store", reach:"22.7K vistas", eng:"5.1% eng" }
-              ].map((p, i) => (
-                <div key={i} style={{ background:"var(--bg2)", borderRadius:"var(--radius)", padding:"12px", border:"0.5px solid var(--border)" }}>
-                  <div style={{ fontSize:13, fontWeight:600, marginBottom:2 }}>{p.brand} ({p.type})</div>
-                  <div style={{ fontSize:11, color:"var(--text2)" }}>Alcance: <strong style={{ color:"var(--text)" }}>{p.reach}</strong> · Eng: <strong style={{ color:"var(--green)" }}>{p.eng}</strong></div>
-                </div>
-              ))}
+            <div style={{ padding:"24px 12px", textAlign:"center", background:"var(--bg2)", borderRadius:"var(--radius)", fontSize:12, color:"var(--text2)" }}>
+              🎬 Este creador todavía no subió videos de colaboraciones previas con marcas.
             </div>
           )}
         </div>
@@ -2757,9 +2838,8 @@ function Profile({ inf, onBack, onNav, user }) {
 }
 
 // ─── BUSCADOR Y CATÁLOGO DE INFLUENCERS ──────────────────────────────────────
-function Buscador({ onNav, user, onSelectInfluencer, influencersList = [] }) {
+function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencersList = [] }) {
   const [influencers, setInfluencers] = useState(influencersList.length > 0 ? influencersList : INITIAL_INFLUENCERS);
-  const [loading, setLoading] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [nichoActivo, setNichoActivo] = useState("todos");
   const [ordenActivo, setOrdenActivo] = useState("rating");
@@ -2826,29 +2906,46 @@ function Buscador({ onNav, user, onSelectInfluencer, influencersList = [] }) {
   });
 
   return (
-    <div style={{ paddingTop:8 }}>
-      {/* Banner de Garantía Io Sono Escrow */}
-      <div className="trust-banner">
-        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
-          <i className="ti ti-shield-check" style={{ fontSize:22, color:"var(--purple-lt)" }} />
-          <div style={{ fontSize:14, fontWeight:700, color:"var(--purple-lt)" }}>
-            Contrataciones 100% Protegidas con Io Sono Escrow
-          </div>
+    <div style={{ paddingTop:4 }}>
+      {/* Hero Llamativo Estilo App Móvil */}
+      <div className="app-showcase">
+        <div className="app-showcase-badge">
+          <i className="ti ti-shield-check" /> Marketplace Oficial · Custodia Escrow
         </div>
-        <div style={{ fontSize:12, color:"var(--text2)", lineHeight:1.5, display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(180px, 1fr))", gap:8, marginTop:8 }}>
-          <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-            <span style={{ color:"var(--green)", fontSize:14 }}>✓</span> Pago en custodia hasta tu aprobación
-          </div>
-          <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-            <span style={{ color:"var(--purple-lt)", fontSize:14 }}>🎬</span> Borradores HD antes de publicar
-          </div>
-          <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-            <span style={{ color:"var(--amber)", fontSize:14 }}>⏱️</span> 36hs para verificar pautas o mediar
-          </div>
+        <div style={{ fontFamily:"var(--font-display)", fontSize:24, fontWeight:700, lineHeight:1.15, marginBottom:8, color:"#fff" }}>
+          Conectá tu marca con <span style={{ color:"var(--purple-lt)", fontStyle:"italic" }}>creadores reales</span>.
+        </div>
+        <div style={{ fontSize:12.5, color:"var(--text2)", lineHeight:1.5, marginBottom:14 }}>
+          Explorá tarifas transparentes, mirá videos reales con marcas, capturas de métricas y contratá con pago protegido en custodia hasta aprobar el borrador HD.
+        </div>
+
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+          <button
+            type="button"
+            className="btn btn-green"
+            style={{ fontSize:12.5, padding:"11px 12px", borderRadius:"12px", fontWeight:700 }}
+            onClick={() => onStartCreator ? onStartCreator() : onNav("editor_perfil")}
+          >
+            <i className="ti ti-sparkles" /> Crear Perfil Influencer
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ fontSize:12.5, padding:"11px 12px", borderRadius:"12px", fontWeight:700 }}
+            onClick={() => document.getElementById("catalogo-creadores")?.scrollIntoView({ behavior:"smooth" })}
+          >
+            <i className="ti ti-search" /> Ver Creadores ({filtrados.length})
+          </button>
+        </div>
+
+        <div style={{ display:"flex", flexWrap:"wrap", gap:10, marginTop:12, paddingTop:10, borderTop:"1px solid rgba(255,255,255,0.08)", fontSize:11, color:"var(--text2)" }}>
+          <span><strong style={{ color:"var(--green)" }}>✓</strong> Sin intermediarios</span>
+          <span><strong style={{ color:"var(--purple-lt)" }}>🎬</strong> Borradores antes de pagar</span>
+          <span><strong style={{ color:"var(--amber)" }}>🛡️</strong> 36hs de garantía</span>
         </div>
       </div>
 
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+      <div id="catalogo-creadores" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
         <div style={{ fontSize:18, fontWeight:700 }}>Catálogo de Creadores</div>
         <span className="pill pill-purple" style={{ fontSize:10 }}>
           {filtrados.length} disponible{filtrados.length !== 1 ? "s" : ""}
@@ -3018,7 +3115,12 @@ function Buscador({ onNav, user, onSelectInfluencer, influencersList = [] }) {
                 </span>
                 {inf.portfolio && inf.portfolio.length > 0 && (
                   <span style={{ fontSize:10, color:"var(--amber)", background:"var(--bg2)", padding:"2px 8px", borderRadius:4, border:"0.5px solid var(--border)" }}>
-                    🎥 {inf.portfolio.length} Reel{inf.portfolio.length > 1 ? "s" : ""} de muestra
+                    🎥 {inf.portfolio.length} Video{inf.portfolio.length > 1 ? "s" : ""} con marcas
+                  </span>
+                )}
+                {inf.capturas_metricas && inf.capturas_metricas.length > 0 && (
+                  <span style={{ fontSize:10, color:"var(--green)", background:"var(--green-bg)", padding:"2px 8px", borderRadius:4, border:"0.5px solid var(--green-border)" }}>
+                    📸 {inf.capturas_metricas.length} Métrica{inf.capturas_metricas.length > 1 ? "s" : ""}
                   </span>
                 )}
                 {inf.services?.some(s => s.isCustom) && (
@@ -3030,9 +3132,9 @@ function Buscador({ onNav, user, onSelectInfluencer, influencersList = [] }) {
 
               {/* Fila de métricas clave */}
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", background:"var(--bg2)", padding:"8px 12px", borderRadius:"var(--radius-sm)", marginBottom:10 }}>
-                <span style={{ fontSize:11, color:"var(--text2)" }}>👥 <strong>{inf.followers}</strong> seg.</span>
-                <span style={{ fontSize:11, color:"var(--green)" }}>✓ <strong>{inf.completedJobs || 18}</strong> finalizados</span>
-                <span style={{ fontSize:11, color:"var(--amber)" }}>⭐ <strong>{inf.rating || "9.9"}</strong> / 10</span>
+                <span style={{ fontSize:11, color:"var(--text2)" }}>👥 <strong>{inf.followers || "Nuevo"}</strong> {inf.followers ? "seg." : ""}</span>
+                <span style={{ fontSize:11, color:"var(--green)" }}>✓ <strong>{inf.completedJobs ?? 0}</strong> finalizados</span>
+                <span style={{ fontSize:11, color:"var(--amber)" }}>⭐ <strong>{inf.rating || "10"}</strong> / 10</span>
               </div>
 
               {inf.bio && (
@@ -3055,18 +3157,18 @@ function Buscador({ onNav, user, onSelectInfluencer, influencersList = [] }) {
       )}
 
       {/* Banner de Captación para Creadores */}
-      <div style={{ background:"linear-gradient(135deg, #1b122c, #0e0a17)", border:"1px solid var(--purple)", borderRadius:"var(--radius)", padding:"16px", marginTop:16, textAlign:"center" }}>
-        <i className="ti ti-sparkles" style={{ fontSize:28, color:"var(--purple-lt)", display:"block", marginBottom:6 }} />
-        <div style={{ fontSize:14, fontWeight:700 }}>¿Sos creador de contenido o influencer?</div>
-        <div style={{ fontSize:12, color:"var(--text2)", marginTop:4, marginBottom:12, lineHeight:1.4 }}>
-          Cargá tus tarifas personalizadas, subí tu portfolio en video y empezá a recibir propuestas con pago asegurado en custodia.
+      <div className="app-showcase" style={{ marginTop:18, textAlign:"center" }}>
+        <i className="ti ti-sparkles" style={{ fontSize:30, color:"var(--green)", display:"block", marginBottom:6 }} />
+        <div style={{ fontSize:16, fontWeight:700, color:"#fff" }}>¿Sos creador de contenido o influencer?</div>
+        <div style={{ fontSize:12, color:"var(--text2)", marginTop:4, marginBottom:14, lineHeight:1.5 }}>
+          Registrate gratis en 1 minuto: cargá tus precios, subí capturas de tus métricas y videos hechos con marcas para empezar a recibir propuestas en custodia.
         </div>
         <button
-          className="btn btn-outline btn-sm"
-          style={{ borderColor:"var(--purple)", color:"var(--purple-lt)" }}
-          onClick={() => onNav("editor_perfil")}
+          className="btn btn-green btn-sm"
+          style={{ padding:"10px 18px", fontSize:12.5, fontWeight:700, borderRadius:"10px" }}
+          onClick={() => onStartCreator ? onStartCreator() : onNav("editor_perfil")}
         >
-          Cargar mi perfil de creador ↗
+          ✨ Registrarme y cargar mi perfil ↗
         </button>
       </div>
     </div>
@@ -3080,6 +3182,7 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
   // Estado de Datos Personales y Redes Múltiples
   const [nombre, setNombre] = useState(currentInf.name || "");
   const [handle, setHandle] = useState(currentInf.handle || "");
+  const [followers, setFollowers] = useState(currentInf.followers || currentInf.redes?.instagram?.followers || "");
   const [tiktok, setTiktok] = useState(currentInf.tiktok || currentInf.redes?.tiktok?.handle || "");
   const [facebook, setFacebook] = useState(currentInf.facebook || currentInf.redes?.facebook?.handle || "");
   const [youtube, setYoutube] = useState(currentInf.youtube || currentInf.redes?.youtube?.handle || "");
@@ -3099,7 +3202,7 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
   const [newSvcDesc, setNewSvcDesc] = useState("");
   const [newSvcPlazo, setNewSvcPlazo] = useState("48hs");
 
-  // Estado de Portfolio
+  // Estado de Portfolio (Videos con Marcas)
   const [portfolio, setPortfolio] = useState(currentInf.portfolio || []);
   const [modalNewPortfolio, setModalNewPortfolio] = useState(false);
   const [newPortTitle, setNewPortTitle] = useState("");
@@ -3107,6 +3210,19 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
   const [newPortReach, setNewPortReach] = useState("");
   const [newPortEng, setNewPortEng] = useState("");
   const [newPortVideoUrl, setNewPortVideoUrl] = useState("");
+
+  // Estado de Capturas de Métricas Reales (Fotos de Insights)
+  const [capturasMetricas, setCapturasMetricas] = useState(currentInf.capturas_metricas || []);
+  const [alcanceMensual, setAlcanceMensual] = useState(currentInf.metricas_audiencia?.alcance_mensual || "");
+  const [engagementPromedio, setEngagementPromedio] = useState(currentInf.metricas_audiencia?.engagement_promedio || "");
+  const [newCapTitulo, setNewCapTitulo] = useState("");
+  const [newCapRed, setNewCapRed] = useState("Instagram Insights");
+
+  // Estado de Subida de Archivos
+  const [uploadingMedia, setUploadingMedia] = useState(""); // "" | "foto" | "pitch" | "portfolio" | "metrica"
+  const pitchVideoRef = useRef(null);
+  const portfolioVideoRef = useRef(null);
+  const metricaPhotoRef = useRef(null);
 
   // Estado de Condiciones Propias
   const [condiciones, setCondiciones] = useState(currentInf.condiciones || [
@@ -3212,25 +3328,57 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
   };
 
   // Subir / Cambiar foto de perfil
-  const handlePhotoUpload = (e) => {
+  const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const localUrl = URL.createObjectURL(file);
-    setFotoUrl(localUrl);
+    setUploadingMedia("foto");
+    const { url } = await uploadMediaFile(file, "fotos", currentInf.id || "avatar");
+    if (url) setFotoUrl(url);
+    setUploadingMedia("");
+  };
 
-    // Intentar subir a Supabase Storage fotos-perfil
-    try {
-      const ext = file.name.split('.').pop();
-      const fileName = `fotos/${currentInf.id || Date.now()}.${ext}`;
-      supabase.storage.from('fotos-perfil').upload(fileName, file, { upsert: true }).then(({ data, error }) => {
-        if (!error && data) {
-          const { data: pubData } = supabase.storage.from('fotos-perfil').getPublicUrl(fileName);
-          if (pubData?.publicUrl) setFotoUrl(pubData.publicUrl);
-        }
-      });
-    } catch (err) {
-      console.warn("Storage fallback a preview local:", err);
+  // Subir Video de Presentación / Pitch desde galería o PC
+  const handlePitchVideoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingMedia("pitch");
+    const { url } = await uploadMediaFile(file, "presentacion", currentInf.id || "pitch");
+    if (url) setVideoPresUrl(url);
+    setUploadingMedia("");
+  };
+
+  // Subir Video de Portfolio (trabajo previo con marca) desde galería o PC
+  const handlePortfolioVideoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingMedia("portfolio");
+    const { url } = await uploadMediaFile(file, "portfolio", currentInf.id || "reel");
+    if (url) setNewPortVideoUrl(url);
+    setUploadingMedia("");
+  };
+
+  // Subir Foto / Captura de Métricas desde galería o PC
+  const handleMetricScreenshotUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingMedia("metrica");
+    const { url } = await uploadMediaFile(file, "metricas", currentInf.id || "insight");
+    if (url) {
+      const nuevaCaptura = {
+        id: `cap_${Date.now()}`,
+        titulo: newCapTitulo.trim() || file.name.replace(/\.[^.]+$/, "") || "Estadísticas verificadas",
+        red: newCapRed,
+        imageUrl: url,
+        createdAt: new Date().toISOString()
+      };
+      setCapturasMetricas(prev => [nuevaCaptura, ...prev]);
+      setNewCapTitulo("");
     }
+    setUploadingMedia("");
+  };
+
+  const handleDeleteCaptura = (id) => {
+    setCapturasMetricas(prev => prev.filter(c => c.id !== id));
   };
 
   // Guardar nuevo servicio a medida
@@ -3316,11 +3464,12 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
     ...currentInf,
     name: nombre,
     handle: handle,
+    followers: followers,
     tiktok: tiktok,
     facebook: facebook,
     youtube: youtube,
     redes: {
-      instagram: { handle: handle, followers: currentInf.redes?.instagram?.followers || currentInf.followers || "" },
+      instagram: { handle: handle, followers: followers || currentInf.redes?.instagram?.followers || "" },
       tiktok: { handle: tiktok, followers: currentInf.redes?.tiktok?.followers || "" },
       facebook: { handle: facebook, followers: currentInf.redes?.facebook?.followers || "" },
       youtube: { handle: youtube, followers: currentInf.redes?.youtube?.followers || "" }
@@ -3331,7 +3480,16 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
       descripcion: videoPresDesc || "Mirá cómo comunico a cámara y conecto con mi comunidad."
     } : null,
     virales_redes: currentInf.virales_redes,
-    metricas_audiencia: currentInf.metricas_audiencia,
+    capturas_metricas: capturasMetricas,
+    metricas_audiencia: {
+      ...(currentInf.metricas_audiencia || {
+        genero: { hombres: 50, mujeres: 50 },
+        edades: [ { rango: "18-24", pct: 35 }, { rango: "25-34", pct: 45 }, { rango: "35-44", pct: 15 }, { rango: "45+", pct: 5 } ],
+        ciudades: [ { ciudad: "CABA & GBA", pct: 55 }, { ciudad: "Córdoba", pct: 15 }, { ciudad: "Rosario / Santa Fe", pct: 12 }, { ciudad: "Otras provincias", pct: 18 } ]
+      }),
+      alcance_mensual: alcanceMensual || currentInf.metricas_audiencia?.alcance_mensual || "Consultar métricas",
+      engagement_promedio: engagementPromedio || currentInf.metricas_audiencia?.engagement_promedio || "Ver capturas"
+    },
     niche: niche,
     zone: zone,
     responseTime: responseTime,
@@ -3396,12 +3554,13 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
       {/* Barra de Pestañas del Editor */}
       <div className="toggle-bar" style={{ overflowX:"auto" }}>
         {[
-          { id:"identidad", label:"👤 Identidad y Redes" },
-          { id:"planes", label: planActivo ? `🚀 Facturación Pro (${planActivo === "combo" ? "Combo $15" : planActivo === "verificado" ? "Verificado $1" : planActivo === "recomendado" ? "Recomendado $5" : "Top $15"})` : "🚀 Facturación Extra (Pro)" },
-          { id:"servicios", label:`💵 Servicios (${services.filter(s=>s.active!==false).length})` },
-          { id:"portfolio", label:`🎬 Portfolio (${portfolio.length})` },
-          { id:"condiciones", label:`📌 Mis Condiciones (${condiciones.length})` },
-          { id:"cobros", label:"🏦 Cobros & CBU" }
+          { id:"identidad", label:"👤 Perfil y Redes" },
+          { id:"metricas", label:`📸 Fotos Métricas (${capturasMetricas.length})` },
+          { id:"portfolio", label:`🎬 Videos Marcas (${portfolio.length})` },
+          { id:"servicios", label:`💵 Precios (${services.filter(s=>s.active!==false).length})` },
+          { id:"condiciones", label:`📌 Condiciones (${condiciones.length})` },
+          { id:"planes", label: planActivo ? `🚀 Pro (${planActivo === "combo" ? "Combo" : "Activo"})` : "🚀 Impulsar" },
+          { id:"cobros", label:"🏦 Cobros" }
         ].map(t => (
           <button
             key={t.id}
@@ -3435,14 +3594,15 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
               <button
                 type="button"
                 className="btn btn-sm btn-outline"
+                disabled={uploadingMedia === "foto"}
                 onClick={() => fileInputRef.current?.click()}
               >
-                <i className="ti ti-upload" /> Cambiar foto
+                <i className="ti ti-upload" /> {uploadingMedia === "foto" ? "Subiendo foto..." : "Cambiar foto"}
               </button>
             </div>
           </div>
 
-          <div className="grid-2">
+          <div className="grid-3">
             <div className="field">
               <label>Nombre artístico o completo:</label>
               <input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Ej: Daniel Monaldi" />
@@ -3450,6 +3610,10 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
             <div className="field">
               <label>Usuario de Instagram (@handle):</label>
               <input value={handle} onChange={e => setHandle(e.target.value)} placeholder="@danielmonaldii" />
+            </div>
+            <div className="field">
+              <label>Seguidores totales:</label>
+              <input value={followers} onChange={e => setFollowers(e.target.value)} placeholder="Ej: 45K / 120K" />
             </div>
           </div>
 
@@ -3490,13 +3654,35 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
           {/* Video de Presentación a Marcas */}
           <div style={{ marginTop:14, background:"var(--bg2)", padding:"14px", borderRadius:"var(--radius)", border:"1px solid var(--purple)" }}>
             <div style={{ fontSize:13, fontWeight:600, color:"var(--purple-lt)", marginBottom:4, display:"flex", alignItems:"center", gap:6 }}>
-              <i className="ti ti-video" /> Video de Presentación / Pitch a Marcas (45 seg)
+              <i className="ti ti-video" /> Video de Presentación / Pitch a Marcas
             </div>
             <div style={{ fontSize:11, color:"var(--text2)", marginBottom:10 }}>
-              Pegá el link a tu video vertical donde te presentás a las marcas para que vean tu tono, carisma y estética antes de contratarte.
+              Subí un video corto desde tu celular o PC (o pegá un link directo) presentándote a las marcas antes de contratarte.
             </div>
+
+            <input
+              type="file"
+              ref={pitchVideoRef}
+              accept="video/*"
+              style={{ display:"none" }}
+              onChange={handlePitchVideoUpload}
+            />
+            <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap", marginBottom:10 }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={uploadingMedia === "pitch"}
+                onClick={() => pitchVideoRef.current?.click()}
+              >
+                <i className="ti ti-video-plus" /> {uploadingMedia === "pitch" ? "Subiendo video..." : "Subir video desde galería / PC"}
+              </button>
+              {videoPresUrl && (
+                <span className="pill pill-green" style={{ fontSize:10 }}>✓ Video cargado</span>
+              )}
+            </div>
+
             <div className="field">
-              <label>URL directa del video de presentación (MP4 o link público):</label>
+              <label>O pegá URL directa del video (.mp4):</label>
               <input
                 value={videoPresUrl}
                 onChange={e => setVideoPresUrl(e.target.value)}
@@ -3534,6 +3720,109 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
               style={{ minHeight:90 }}
             />
           </div>
+        </div>
+      )}
+
+      {/* ─── PESTAÑA NUEVA: FOTOS DE MÉTRICAS E INSIGHTS ────────────────────── */}
+      {activeTab === "metricas" && (
+        <div className="card">
+          <div className="card-title">
+            <span>📸 Fotos de tus Métricas & Estadísticas</span>
+            <span className="pill pill-green" style={{ fontSize:10 }}>Da máxima confianza</span>
+          </div>
+
+          <div style={{ fontSize:12, color:"var(--text2)", marginBottom:14, lineHeight:1.5 }}>
+            Subí capturas de pantalla de tus estadísticas reales (Instagram Insights, TikTok Analytics, alcance o edades de tu público) para que las marcas vean tus números antes de contratarte.
+          </div>
+
+          <div className="grid-2" style={{ marginBottom:14 }}>
+            <div className="field">
+              <label>Alcance mensual aproximado:</label>
+              <input
+                value={alcanceMensual}
+                onChange={e => setAlcanceMensual(e.target.value)}
+                placeholder="Ej: 450.000 cuentas alcanzadas"
+              />
+            </div>
+            <div className="field">
+              <label>Engagement promedio:</label>
+              <input
+                value={engagementPromedio}
+                onChange={e => setEngagementPromedio(e.target.value)}
+                placeholder="Ej: 7.4% engagement"
+              />
+            </div>
+          </div>
+
+          <div style={{ background:"var(--bg2)", border:"1px dashed rgba(52,211,153,0.45)", borderRadius:"var(--radius)", padding:"16px", marginBottom:16 }}>
+            <div style={{ fontSize:13, fontWeight:700, color:"#fff", marginBottom:10 }}>
+              Subir nueva captura de pantalla de métricas
+            </div>
+            <div className="grid-2" style={{ marginBottom:10 }}>
+              <div className="field" style={{ marginBottom:0 }}>
+                <label>Título de la captura:</label>
+                <input
+                  value={newCapTitulo}
+                  onChange={e => setNewCapTitulo(e.target.value)}
+                  placeholder="Ej: Alcance últimos 30 días"
+                />
+              </div>
+              <div className="field" style={{ marginBottom:0 }}>
+                <label>Red social:</label>
+                <select value={newCapRed} onChange={e => setNewCapRed(e.target.value)}>
+                  <option value="Instagram Insights">Instagram Insights</option>
+                  <option value="TikTok Analytics">TikTok Analytics</option>
+                  <option value="YouTube Studio">YouTube Studio</option>
+                  <option value="Facebook Insights">Facebook Insights</option>
+                </select>
+              </div>
+            </div>
+
+            <input
+              type="file"
+              ref={metricaPhotoRef}
+              accept="image/*"
+              style={{ display:"none" }}
+              onChange={handleMetricScreenshotUpload}
+            />
+            <button
+              type="button"
+              className="btn btn-green btn-full"
+              style={{ marginTop:10 }}
+              disabled={uploadingMedia === "metrica"}
+              onClick={() => metricaPhotoRef.current?.click()}
+            >
+              <i className="ti ti-camera-plus" /> {uploadingMedia === "metrica" ? "Subiendo captura a Io Sono..." : "Elegir foto de métricas de mi galería / PC"}
+            </button>
+          </div>
+
+          {capturasMetricas.length === 0 ? (
+            <div style={{ textAlign:"center", padding:"24px 12px", background:"var(--bg2)", borderRadius:"var(--radius)", fontSize:12, color:"var(--text2)" }}>
+              Todavía no subiste capturas de tus métricas. ¡Subí al menos 1 foto de tus Insights y tocá <strong>Guardar cambios</strong>!
+            </div>
+          ) : (
+            <div className="metric-gallery">
+              {capturasMetricas.map(cap => (
+                <div key={cap.id} className="metric-shot-card" style={{ cursor:"default" }}>
+                  <div style={{ position:"relative" }}>
+                    <img src={cap.imageUrl} alt={cap.titulo} style={{ width:"100%", height:130, objectFit:"cover", display:"block" }} />
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCaptura(cap.id)}
+                      style={{ position:"absolute", top:6, right:6, background:"rgba(0,0,0,0.75)", color:"var(--red)", border:"none", borderRadius:"50%", width:26, height:26, cursor:"pointer" }}
+                      title="Eliminar captura"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div style={{ padding:"8px 10px" }}>
+                    <div style={{ fontSize:12, fontWeight:700 }}>{cap.titulo}</div>
+                    <div style={{ fontSize:10, color:"var(--green)", marginTop:2 }}>{cap.red}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -4019,11 +4308,31 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
                 </div>
 
                 <div className="field">
-                  <label>Enlace directo al video (.mp4 o Reel):</label>
+                  <label>Video de la colaboración (subilo o pegá un enlace):</label>
+                  <input
+                    type="file"
+                    ref={portfolioVideoRef}
+                    accept="video/*"
+                    style={{ display:"none" }}
+                    onChange={handlePortfolioVideoUpload}
+                  />
+                  <div style={{ display:"flex", gap:8, alignItems:"center", marginBottom:8, flexWrap:"wrap" }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      disabled={uploadingMedia === "portfolio"}
+                      onClick={() => portfolioVideoRef.current?.click()}
+                    >
+                      <i className="ti ti-upload" /> {uploadingMedia === "portfolio" ? "Subiendo video..." : "Subir video desde celular / PC"}
+                    </button>
+                    {newPortVideoUrl && (
+                      <span className="pill pill-green" style={{ fontSize:10 }}>✓ Video listo</span>
+                    )}
+                  </div>
                   <input
                     value={newPortVideoUrl}
                     onChange={e => setNewPortVideoUrl(e.target.value)}
-                    placeholder="https://commondatastorage.googleapis.com/.../ForBiggerBlazes.mp4"
+                    placeholder="O pegá URL directa al video (.mp4 / Reel)"
                   />
                 </div>
 
@@ -4925,13 +5234,13 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onNav, influencersL
 }
 
 // ─── LOGIN, REGISTRO PÚBLICO & ACCESO ADMIN 2FA EXCLUSIVO ─────────────────────
-function Login({ onNav, onLogin, user }) {
-  const [authMode, setAuthMode] = useState("login"); // "login" | "register"
+function Login({ onNav, onLogin, user, initialMode = "login", initialRole = null }) {
+  const [authMode, setAuthMode] = useState(initialMode); // "login" | "register"
   const [step, setStep] = useState("credentials"); // "credentials" | "2fa"
   const [username, setUsername] = useState("");
   const [pass, setPass] = useState("");
   const [regName, setRegName] = useState("");
-  const [regRole, setRegRole] = useState(user?.role === "influencer" ? "influencer" : "marca");
+  const [regRole, setRegRole] = useState(initialRole || (user?.role === "influencer" ? "influencer" : "marca"));
   const [totpCode, setTotpCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -5708,7 +6017,7 @@ export default function IoSono() {
       facebook: "",
       youtube: "",
       niche: "Moda & Tendencias",
-      followers: "10K",
+      followers: "",
       zone: "Buenos Aires, Argentina",
       rating: "10",
       completedJobs: 0,
@@ -5858,7 +6167,20 @@ export default function IoSono() {
 
         {/* Pantallas */}
         {screen === "buscador" && (
-          <Buscador onNav={nav} user={user} onSelectInfluencer={(inf) => nav("profile", inf)} influencersList={influencers} />
+          <Buscador
+            onNav={nav}
+            user={user}
+            onSelectInfluencer={(inf) => nav("profile", inf)}
+            onStartCreator={() => {
+              handleSwitchRole("influencer");
+              if (user?.isAuthenticated || user?.is2FAVerified) {
+                nav("editor_perfil");
+              } else {
+                nav("login", { mode: "register", role: "influencer" });
+              }
+            }}
+            influencersList={influencers}
+          />
         )}
         {screen === "profile" && (
           <Profile inf={screenData || influencers[0]} onBack={() => nav("buscador")} onNav={nav} user={user} />
@@ -5911,9 +6233,12 @@ export default function IoSono() {
         )}
         {screen === "login" && (
           <Login
+            key={`${screenData?.mode || "login"}_${screenData?.role || user?.role || "marca"}`}
             onNav={nav}
             onLogin={handleAuthSuccess}
             user={user}
+            initialMode={screenData?.mode || "login"}
+            initialRole={screenData?.role || null}
           />
         )}
 

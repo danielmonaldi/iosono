@@ -7,6 +7,30 @@ const supabaseKey =
 
 export const supabase = createClient(supabaseUrl, supabaseKey);
 
+export async function uploadMediaFile(file, folder = 'media', prefix = 'item') {
+  if (!file) return { url: null, isCloud: false };
+  const localPreview = URL.createObjectURL(file);
+  try {
+    const ext = (file.name.split('.').pop() || 'bin').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const safePrefix = String(prefix).replace(/[^a-zA-Z0-9_-]/g, '');
+    const fileName = `${folder}/${safePrefix}_${Date.now()}.${ext}`;
+
+    const { data, error } = await supabase.storage
+      .from('fotos-perfil')
+      .upload(fileName, file, { upsert: true });
+
+    if (!error && data) {
+      const { data: pubData } = supabase.storage.from('fotos-perfil').getPublicUrl(fileName);
+      if (pubData?.publicUrl) {
+        return { url: pubData.publicUrl, isCloud: true };
+      }
+    }
+  } catch (err) {
+    console.warn('Error subiendo archivo a Storage:', err);
+  }
+  return { url: localPreview, isCloud: false };
+}
+
 export async function fetchInfluencersFromCloud() {
   try {
     const { data, error } = await supabase
