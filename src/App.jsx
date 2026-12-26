@@ -3173,6 +3173,290 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
   );
 }
 
+// ─── VERIFICACIÓN DE IDENTIDAD EN VIVO (CÁMARA + GESTO ALEATORIO) ──────────────
+const VERIFICATION_CHALLENGES = [
+  (handle) => ({
+    emoji: "✌️",
+    titulo: "Hacé la señal de paz (V)",
+    frase: `Decí en voz alta: "Soy ${handle || "yo"} en Io Sono"`,
+    textoCompleto: `Señal de paz (V) + decir "Soy ${handle || "yo"} en Io Sono"`,
+  }),
+  (handle) => ({
+    emoji: "👍",
+    titulo: "Levantá el pulgar hacia arriba",
+    frase: `Decí en voz alta: "Verifico mi perfil en Io Sono"`,
+    textoCompleto: `Pulgar arriba + decir "Verifico mi perfil en Io Sono"`,
+  }),
+  (handle) => ({
+    emoji: "👋",
+    titulo: "Saludá moviendo la mano a cámara",
+    frase: `Decí en voz alta: "Hola Io Sono, soy ${handle || "creador"}"`,
+    textoCompleto: `Saludo con la mano + decir "Hola Io Sono, soy ${handle || "creador"}"`,
+  }),
+  () => ({
+    emoji: "👌",
+    titulo: "Hacé el gesto de OK con los dedos",
+    frase: `Decí en voz alta: "Mi cuenta real en Io Sono"`,
+    textoCompleto: `Gesto OK + decir "Mi cuenta real en Io Sono"`,
+  }),
+  () => ({
+    emoji: "✋",
+    titulo: "Mostrá la palma de tu mano abierta",
+    frase: `Decí en voz alta: "Confirmo mi identidad en Io Sono"`,
+    textoCompleto: `Palma abierta + decir "Confirmo mi identidad en Io Sono"`,
+  }),
+];
+
+function LiveVerificationRecorder({ creatorId, handle, onSubmitted }) {
+  const [challengeIdx, setChallengeIdx] = useState(() =>
+    Math.floor(Math.random() * VERIFICATION_CHALLENGES.length)
+  );
+  const [stage, setStage] = useState("idle"); // idle | ready | recording | uploading | error
+  const [countdown, setCountdown] = useState(5);
+  const [errorMsg, setErrorMsg] = useState("");
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const recorderRef = useRef(null);
+  const timerRef = useRef(null);
+  const chunksRef = useRef([]);
+
+  const challenge = VERIFICATION_CHALLENGES[challengeIdx](handle);
+
+  const stopTracks = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      try {
+        if (recorderRef.current && recorderRef.current.state === "recording") {
+          recorderRef.current.stop();
+        }
+      } catch {}
+      stopTracks();
+    };
+  }, []);
+
+  const pickMimeType = () => {
+    if (typeof MediaRecorder === "undefined") return "";
+    const candidates = [
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+      "video/mp4",
+    ];
+    for (const mime of candidates) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mime)) {
+        return mime;
+      }
+    }
+    return "";
+  };
+
+  const handleOpenCamera = async () => {
+    setErrorMsg("");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setErrorMsg("Tu navegador no permite activar la cámara en vivo. Probá desde Chrome o Safari actualizado.");
+      setStage("error");
+      return;
+    }
+    if (typeof MediaRecorder === "undefined") {
+      setErrorMsg("Tu navegador no soporta grabación en vivo. Probá desde Chrome o Safari actualizado.");
+      setStage("error");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: true,
+      });
+      streamRef.current = stream;
+      setStage("ready");
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play?.().catch(() => {});
+        }
+      }, 50);
+    } catch {
+      setErrorMsg("Necesitamos permiso de cámara y micrófono para verificar tu identidad en vivo. Revisá los permisos del navegador.");
+      setStage("error");
+    }
+  };
+
+  const handleStartRecording = () => {
+    if (!streamRef.current) return;
+    setErrorMsg("");
+    chunksRef.current = [];
+    const mimeType = pickMimeType();
+    let recorder;
+    try {
+      recorder = mimeType
+        ? new MediaRecorder(streamRef.current, { mimeType })
+        : new MediaRecorder(streamRef.current);
+    } catch {
+      setErrorMsg("No pudimos iniciar la grabación de video en este dispositivo.");
+      setStage("error");
+      stopTracks();
+      return;
+    }
+    recorderRef.current = recorder;
+
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
+    };
+
+    recorder.onstop = async () => {
+      stopTracks();
+      const finalType = recorder.mimeType || mimeType || "video/webm";
+      const ext = finalType.includes("mp4") ? "mp4" : "webm";
+      const blob = new Blob(chunksRef.current, { type: finalType });
+      if (!blob.size) {
+        setErrorMsg("El video salió vacío. Intentá nuevamente con buena luz.");
+        setStage("error");
+        return;
+      }
+      setStage("uploading");
+      const file = new File([blob], `verificacion_${creatorId || "creator"}.${ext}`, { type: finalType });
+      const res = await uploadMediaFile(file, "verificaciones", creatorId || "creator");
+      if (!res?.url) {
+        setErrorMsg("No pudimos subir tu video en este momento. Probá de nuevo.");
+        setStage("error");
+        return;
+      }
+      onSubmitted?.({
+        verificacion_estado: "pendiente",
+        verificacion_video_url: res.url,
+        verificacion_reto: challenge.textoCompleto,
+        verificacion_fecha: new Date().toISOString(),
+      });
+    };
+
+    setStage("recording");
+    setCountdown(5);
+    recorder.start();
+
+    let remaining = 5;
+    timerRef.current = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+        setCountdown(0);
+        try {
+          if (recorder.state === "recording") recorder.stop();
+        } catch {}
+      } else {
+        setCountdown(remaining);
+      }
+    }, 1000);
+  };
+
+  return (
+    <div style={{ background:"var(--bg2)", border:"1px solid var(--border)", borderRadius:"var(--radius)", padding:16 }}>
+      {/* Desafío aleatorio */}
+      <div style={{ background:"rgba(124,92,252,0.12)", border:"1px solid var(--purple)", borderRadius:"var(--radius-sm)", padding:14, marginBottom:14, textAlign:"center" }}>
+        <div style={{ fontSize:11, color:"var(--purple-lt)", fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:4 }}>
+          Desafío en vivo (solo cámara real)
+        </div>
+        <div style={{ fontSize:28, marginBottom:4 }}>{challenge.emoji}</div>
+        <div style={{ fontSize:15, fontWeight:700, color:"var(--text)" }}>{challenge.titulo}</div>
+        <div style={{ fontSize:13, color:"var(--text2)", marginTop:4 }}>{challenge.frase}</div>
+        {stage === "idle" && (
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ marginTop:10, fontSize:11 }}
+            onClick={() => setChallengeIdx((i) => (i + 1) % VERIFICATION_CHALLENGES.length)}
+          >
+            🔄 Cambiar gesto
+          </button>
+        )}
+      </div>
+
+      {/* Vista previa de cámara en vivo */}
+      {(stage === "ready" || stage === "recording") && (
+        <div style={{ position:"relative", borderRadius:"var(--radius-sm)", overflow:"hidden", background:"#000", marginBottom:12, aspectRatio:"4/3" }}>
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            autoPlay
+            style={{ width:"100%", height:"100%", objectFit:"cover", transform:"scaleX(-1)" }}
+          />
+          {stage === "recording" && (
+            <div style={{ position:"absolute", top:10, left:10, right:10, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              <span style={{ background:"rgba(220,38,38,0.92)", color:"#fff", padding:"4px 10px", borderRadius:20, fontSize:11, fontWeight:700 }}>
+                ● GRABANDO...
+              </span>
+              <span style={{ background:"rgba(0,0,0,0.75)", color:"#fff", padding:"4px 12px", borderRadius:20, fontSize:14, fontWeight:800 }}>
+                {countdown}s
+              </span>
+            </div>
+          )}
+          <div style={{ position:"absolute", bottom:8, left:8, right:8, background:"rgba(0,0,0,0.68)", color:"#fff", padding:"6px 10px", borderRadius:8, fontSize:12, textAlign:"center" }}>
+            {challenge.emoji} {challenge.titulo} · {challenge.frase}
+          </div>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div style={{ background:"rgba(239,68,68,0.12)", border:"1px solid var(--red)", color:"var(--red)", borderRadius:"var(--radius-sm)", padding:"10px 12px", fontSize:12, marginBottom:12 }}>
+          {errorMsg}
+        </div>
+      )}
+
+      {stage === "idle" && (
+        <button type="button" className="btn btn-primary btn-full" onClick={handleOpenCamera}>
+          📷 Activar cámara en vivo
+        </button>
+      )}
+
+      {stage === "ready" && (
+        <div style={{ display:"flex", gap:8 }}>
+          <button type="button" className="btn btn-green" style={{ flex:1 }} onClick={handleStartRecording}>
+            ● Grabar 5 segundos y enviar
+          </button>
+          <button type="button" className="btn btn-outline" onClick={() => { stopTracks(); setStage("idle"); }}>
+            Cancelar
+          </button>
+        </div>
+      )}
+
+      {stage === "recording" && (
+        <div style={{ textAlign:"center", fontSize:12, color:"var(--purple-lt)", fontWeight:600 }}>
+          Mantené el gesto y hablá claro... se envía automáticamente al terminar.
+        </div>
+      )}
+
+      {stage === "uploading" && (
+        <div style={{ textAlign:"center", padding:"12px 0", fontSize:13, color:"var(--green)", fontWeight:600 }}>
+          ⏳ Subiendo tu verificación automáticamente...
+        </div>
+      )}
+
+      {stage === "error" && (
+        <button type="button" className="btn btn-primary btn-full" onClick={() => { setErrorMsg(""); setStage("idle"); }}>
+          🔄 Intentar nuevamente
+        </button>
+      )}
+
+      <div style={{ fontSize:11, color:"var(--text2)", marginTop:10, textAlign:"center", lineHeight:1.4 }}>
+        🔒 Por seguridad no se permite subir videos desde la galería. Solo grabación en tiempo real.
+      </div>
+    </div>
+  );
+}
+
 // ─── CENTRO DE CARGA Y EDICIÓN DE PERFIL DEL INFLUENCER ──────────────────────
 function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
   const currentInf = influencer || INITIAL_INFLUENCERS[0];
@@ -3242,6 +3526,10 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
   const [planActivo, setPlanActivo] = useState(currentInf.planActivo || null);
   const [planVence, setPlanVence] = useState(currentInf.planVence || null);
   const [verificado, setVerificado] = useState(currentInf.verificado ?? false);
+  const [verificacionEstado, setVerificacionEstado] = useState(currentInf.verificacion_estado || (currentInf.verificado ? "aprobado" : "sin_verificar"));
+  const [verificacionVideoUrl, setVerificacionVideoUrl] = useState(currentInf.verificacion_video_url || "");
+  const [verificacionReto, setVerificacionReto] = useState(currentInf.verificacion_reto || "");
+  const [verificacionFecha, setVerificacionFecha] = useState(currentInf.verificacion_fecha || null);
   const [recomendadoMarcas, setRecomendadoMarcas] = useState(currentInf.recomendadoMarcas ?? false);
   const [topNicho, setTopNicho] = useState(currentInf.topNicho ?? false);
 
@@ -3500,6 +3788,10 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
     planActivo: planActivo,
     planVence: planVence,
     verificado: verificado,
+    verificacion_estado: verificacionEstado,
+    verificacion_video_url: verificacionVideoUrl,
+    verificacion_reto: verificacionReto,
+    verificacion_fecha: verificacionFecha,
     recomendadoMarcas: recomendadoMarcas,
     topNicho: topNicho
   });
@@ -3558,6 +3850,7 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
           { id:"servicios", label:`💵 Precios (${services.filter(s=>s.active!==false).length})` },
           { id:"condiciones", label:`📌 Condiciones (${condiciones.length})` },
           { id:"planes", label: planActivo ? `🚀 Pro (${planActivo === "combo" ? "Combo" : "Activo"})` : "🚀 Impulsar" },
+          { id:"verificar", label: verificado ? "🛡️ Verificado ✓" : verificacionEstado === "pendiente" ? "🛡️ En revisión" : "🛡️ Verificar" },
           { id:"cobros", label:"🏦 Cobros" }
         ].map(t => (
           <button
@@ -4523,12 +4816,95 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
           </button>
         </div>
       )}
+
+      {/* ─── PESTAÑA: VERIFICACIÓN DE IDENTIDAD EN VIVO ──────────────────────── */}
+      {activeTab === "verificar" && (
+        <div className="card">
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8, marginBottom:12 }}>
+            <div>
+              <div className="card-title" style={{ marginBottom:2 }}>🛡️ Verificación de Identidad en Vivo</div>
+              <div style={{ fontSize:12, color:"var(--text2)" }}>
+                Grabá un video corto en el momento haciendo el gesto pedido para obtener tu tilde oficial de perfil verificado.
+              </div>
+            </div>
+            {verificado && (
+              <span className="pill pill-green" style={{ fontSize:11 }}>✓ Verificado Oficial</span>
+            )}
+            {!verificado && verificacionEstado === "pendiente" && (
+              <span className="pill pill-amber" style={{ fontSize:11 }}>⏳ En revisión</span>
+            )}
+            {!verificado && verificacionEstado === "rechazado" && (
+              <span className="pill" style={{ fontSize:11, background:"rgba(239,68,68,0.16)", color:"var(--red)", border:"1px solid var(--red)" }}>✕ Video rechazado</span>
+            )}
+          </div>
+
+          {verificado ? (
+            <div style={{ background:"rgba(52,211,153,0.08)", border:"1px solid var(--green)", borderRadius:"var(--radius)", padding:18, textAlign:"center" }}>
+              <div style={{ fontSize:32, marginBottom:6 }}>✅</div>
+              <div style={{ fontSize:15, fontWeight:700, color:"var(--green)" }}>¡Tu perfil ya está Verificado!</div>
+              <div style={{ fontSize:12, color:"var(--text2)", marginTop:6 }}>
+                Las marcas ven el tilde de verificación oficial en tu tarjeta y en tu Media Kit.
+              </div>
+            </div>
+          ) : verificacionEstado === "pendiente" ? (
+            <div style={{ background:"rgba(251,191,36,0.08)", border:"1px solid var(--amber)", borderRadius:"var(--radius)", padding:16 }}>
+              <div style={{ fontSize:14, fontWeight:700, color:"var(--amber)", marginBottom:6 }}>
+                ⏳ Recibimos tu video de verificación
+              </div>
+              <div style={{ fontSize:12, color:"var(--text2)", marginBottom:10 }}>
+                Nuestro equipo está revisando tu gesto en vivo. Apenas lo aprobemos, te aparece automáticamente el tilde verde en tu perfil.
+              </div>
+              {verificacionReto && (
+                <div style={{ fontSize:12, background:"var(--bg2)", padding:"8px 10px", borderRadius:8, marginBottom:10 }}>
+                  <strong>Gesto solicitado:</strong> {verificacionReto}
+                </div>
+              )}
+              {verificacionVideoUrl && (
+                <video
+                  src={verificacionVideoUrl}
+                  controls
+                  playsInline
+                  style={{ width:"100%", maxHeight:280, borderRadius:10, background:"#000" }}
+                />
+              )}
+            </div>
+          ) : (
+            <>
+              {verificacionEstado === "rechazado" && (
+                <div style={{ background:"rgba(239,68,68,0.08)", border:"1px solid var(--red)", borderRadius:"var(--radius-sm)", padding:"10px 12px", fontSize:12, color:"var(--red)", marginBottom:12 }}>
+                  No pudimos aprobar tu video anterior (poca luz, audio bajo o gesto incompleto). Grabá uno nuevo en vivo para verificar tu perfil.
+                </div>
+              )}
+              <LiveVerificationRecorder
+                creatorId={currentInf.id}
+                handle={handle}
+                onSubmitted={(payload) => {
+                  setVerificacionEstado(payload.verificacion_estado);
+                  setVerificacionVideoUrl(payload.verificacion_video_url);
+                  setVerificacionReto(payload.verificacion_reto);
+                  setVerificacionFecha(payload.verificacion_fecha);
+                  const updated = {
+                    ...getUpdatedInfluencerObject(),
+                    verificacion_estado: payload.verificacion_estado,
+                    verificacion_video_url: payload.verificacion_video_url,
+                    verificacion_reto: payload.verificacion_reto,
+                    verificacion_fecha: payload.verificacion_fecha,
+                  };
+                  onSave?.(updated);
+                  setSavedSuccess(true);
+                  setTimeout(() => setSavedSuccess(false), 3500);
+                }}
+              />
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 // ─── CENTRO DE CONTROL, DELEGACIÓN Y MEDIACIÓN ANTIFRAUDE ────────────────────
-function AdminDashboard({ user, campañas, onUpdateCampaña, onNav, influencersList = [] }) {
+function AdminDashboard({ user, campañas, onUpdateCampaña, onUpdateInfluencer, onNav, influencersList = [] }) {
   const [activeMediador, setActiveMediador] = useState("Daniel Monaldi (Super Admin)");
   const [tabAdmin, setTabAdmin] = useState("reclamos"); // "reclamos" | "finanzas" | "equipo" | "historial"
   const [filtroTipo, setFiltroTipo] = useState("todos"); // "todos" | "cancelaciones" | "disputas" | "mis_casos"
@@ -4580,6 +4956,8 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onNav, influencersL
 
   // Creadores con suscripción Pro Boost activa y cálculo de MRR
   const listaInfluencers = influencersList.length > 0 ? influencersList : INITIAL_INFLUENCERS;
+  const verificacionesPendientes = listaInfluencers.filter(inf => inf.verificacion_estado === "pendiente");
+  const verificadosLista = listaInfluencers.filter(inf => inf.verificado);
   const influencersConPlan = listaInfluencers.filter(inf => Boolean(inf.planActivo));
   const mrrTotal = influencersConPlan.reduce((acc, inf) => {
     if (inf.planActivo === "verificado") return acc + 1;
@@ -4724,6 +5102,9 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onNav, influencersL
         </button>
         {isSuperAdmin && (
           <>
+            <button className={`toggle-btn ${tabAdmin==="verificaciones"?"active":""}`} onClick={() => setTabAdmin("verificaciones")}>
+              <i className="ti ti-shield-check" /> Verificaciones ({verificacionesPendientes.length})
+            </button>
             <button className={`toggle-btn ${tabAdmin==="finanzas"?"active":""}`} onClick={() => setTabAdmin("finanzas")}>
               <i className="ti ti-wallet" /> Finanzas & Custodia
             </button>
@@ -5196,6 +5577,153 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onNav, influencersL
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* PESTAÑA: VERIFICACIONES DE IDENTIDAD EN VIVO (SOLO SUPER ADMIN) */}
+      {tabAdmin === "verificaciones" && isSuperAdmin && (
+        <div>
+          <div className="card" style={{ marginBottom:14 }}>
+            <div className="card-title">
+              <span>🛡️ Solicitudes pendientes ({verificacionesPendientes.length})</span>
+              <span style={{ fontSize:11, color:"var(--text2)" }}>Aprobación manual</span>
+            </div>
+
+            {verificacionesPendientes.length === 0 ? (
+              <div style={{ textAlign:"center", padding:"26px 12px", color:"var(--text2)", fontSize:13 }}>
+                No tenés videos de verificación pendientes por revisar. ✨
+              </div>
+            ) : (
+              <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+                {verificacionesPendientes.map(inf => (
+                  <div
+                    key={inf.id}
+                    style={{
+                      background:"var(--bg2)",
+                      border:"1px solid var(--purple)",
+                      borderRadius:"var(--radius)",
+                      padding:14,
+                    }}
+                  >
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8, marginBottom:10 }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                        <AvatarEl initials={inf.initials} fotoUrl={inf.fotoUrl} size="sm" />
+                        <div>
+                          <div style={{ fontSize:14, fontWeight:700 }}>{inf.name}</div>
+                          <div style={{ fontSize:11, color:"var(--text2)" }}>
+                            {inf.handle || "@sin_handle"} · {inf.niche || "Creador"}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="pill pill-amber" style={{ fontSize:10 }}>
+                        ⏳ Pendiente {inf.verificacion_fecha ? `· ${new Date(inf.verificacion_fecha).toLocaleDateString("es-AR")}` : ""}
+                      </span>
+                    </div>
+
+                    {inf.verificacion_reto && (
+                      <div style={{ background:"rgba(124,92,252,0.1)", border:"0.5px solid var(--purple)", borderRadius:8, padding:"8px 10px", fontSize:12, marginBottom:10 }}>
+                        <strong>Desafío pedido:</strong> {inf.verificacion_reto}
+                      </div>
+                    )}
+
+                    {inf.verificacion_video_url ? (
+                      <video
+                        src={inf.verificacion_video_url}
+                        controls
+                        playsInline
+                        style={{ width:"100%", maxHeight:300, borderRadius:10, background:"#000", marginBottom:12 }}
+                      />
+                    ) : (
+                      <div style={{ fontSize:12, color:"var(--red)", marginBottom:10 }}>
+                        No se encontró URL del video.
+                      </div>
+                    )}
+
+                    <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                      <button
+                        className="btn btn-green btn-sm"
+                        style={{ flex:1 }}
+                        onClick={() => onUpdateInfluencer?.({
+                          ...inf,
+                          verificado: true,
+                          verificacion_estado: "aprobado",
+                          verificacion_resuelto_por: activeMediador,
+                          verificacion_resuelto_fecha: new Date().toISOString(),
+                        })}
+                      >
+                        ✅ Aprobar y dar Tilde Verificado
+                      </button>
+                      <button
+                        className="btn btn-outline btn-sm"
+                        style={{ flex:1, borderColor:"var(--red)", color:"var(--red)" }}
+                        onClick={() => onUpdateInfluencer?.({
+                          ...inf,
+                          verificado: false,
+                          verificacion_estado: "rechazado",
+                          verificacion_resuelto_por: activeMediador,
+                          verificacion_resuelto_fecha: new Date().toISOString(),
+                        })}
+                      >
+                        ❌ Rechazar (pedir otro video)
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <div className="card-title">
+              <span>✅ Perfiles ya verificados ({verificadosLista.length})</span>
+            </div>
+            {verificadosLista.length === 0 ? (
+              <div style={{ textAlign:"center", padding:"16px", color:"var(--text2)", fontSize:12 }}>
+                Todavía no hay perfiles verificados.
+              </div>
+            ) : (
+              <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                {verificadosLista.map(inf => (
+                  <div
+                    key={inf.id}
+                    style={{
+                      display:"flex",
+                      justifyContent:"space-between",
+                      alignItems:"center",
+                      padding:"10px 12px",
+                      background:"var(--bg2)",
+                      border:"0.5px solid var(--border)",
+                      borderRadius:"var(--radius-sm)",
+                      gap:8,
+                      flexWrap:"wrap",
+                    }}
+                  >
+                    <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                      <AvatarEl initials={inf.initials} fotoUrl={inf.fotoUrl} size="sm" />
+                      <div>
+                        <div style={{ fontSize:13, fontWeight:600, display:"flex", alignItems:"center", gap:6 }}>
+                          {inf.name}
+                          <span className="pill pill-green" style={{ fontSize:9 }}>✓ Verificado</span>
+                        </div>
+                        <div style={{ fontSize:11, color:"var(--text2)" }}>{inf.handle} · {inf.niche}</div>
+                      </div>
+                    </div>
+                    <button
+                      className="btn btn-outline btn-sm"
+                      style={{ fontSize:11 }}
+                      onClick={() => onUpdateInfluencer?.({
+                        ...inf,
+                        verificado: false,
+                        verificacion_estado: "sin_verificar",
+                      })}
+                    >
+                      Quitar tilde
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -5880,6 +6408,8 @@ export default function IoSono() {
   };
 
   const reclamosPendientes = campañas.filter(c => c.estado === "cancelacion_en_revision" || c.estado === "disputa").length;
+  const verificacionesPendientes = influencers.filter(i => i.verificacion_estado === "pendiente").length;
+  const adminPendientes = reclamosPendientes + verificacionesPendientes;
 
   const handleSwitchRole = (nuevoRol) => {
     const updated = {
@@ -5965,12 +6495,12 @@ export default function IoSono() {
     { id:"campanas", icon:"ti-briefcase", label:"Mis Propuestas", badge: campañas.filter(c => c.estado === "propuesta_pendiente").length },
     { id:"editor_perfil", icon:"ti-user-edit", label:"Mi Media Kit" },
     { id:"buscador", icon:"ti-users", label:"Explorar" },
-    ...(user?.is2FAVerified ? [{ id:"admin", icon:"ti-shield-lock", label:"Admin", badge: reclamosPendientes }] : []),
+    ...(user?.is2FAVerified ? [{ id:"admin", icon:"ti-shield-lock", label:"Admin", badge: adminPendientes }] : []),
     { id:"login", icon: user?.is2FAVerified ? "ti-shield-check" : "ti-user", label: user?.is2FAVerified ? "Daniel (2FA)" : (user?.isAuthenticated ? "Mi Cuenta" : "Ingresar") }
   ] : [
     { id:"buscador", icon:"ti-search", label:"Explorar" },
     { id:"campanas", icon:"ti-briefcase", label:"Mis Campañas" },
-    ...(user?.is2FAVerified ? [{ id:"admin", icon:"ti-shield-lock", label:"Admin", badge: reclamosPendientes }] : []),
+    ...(user?.is2FAVerified ? [{ id:"admin", icon:"ti-shield-lock", label:"Admin", badge: adminPendientes }] : []),
     { id:"login", icon: user?.is2FAVerified ? "ti-shield-check" : "ti-user", label: user?.is2FAVerified ? "Daniel (2FA)" : (user?.isAuthenticated ? "Mi Cuenta" : "Ingresar") }
   ];
 
@@ -5992,7 +6522,7 @@ export default function IoSono() {
                 nav("admin");
               }}
             >
-              👑 Panel Admin {reclamosPendientes > 0 ? `(${reclamosPendientes})` : ""}
+              👑 Panel Admin {adminPendientes > 0 ? `(${adminPendientes})` : ""}
             </button>
           ) : (
             <button
@@ -6121,6 +6651,7 @@ export default function IoSono() {
               user={user}
               campañas={campañas}
               onUpdateCampaña={handleUpdateCampaña}
+              onUpdateInfluencer={handleUpdateInfluencer}
               onNav={nav}
               influencersList={influencers}
             />
