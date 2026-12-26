@@ -39,6 +39,7 @@ export default async function handler(req, res) {
         pending: `${baseOrigin}/?mp_status=pending&camp_id=${encodeURIComponent(campId)}`,
         failure: `${baseOrigin}/?mp_status=failure&camp_id=${encodeURIComponent(campId)}`
       },
+      notification_url: `${baseOrigin}/api/mp-webhook`,
       auto_return: "approved",
       statement_descriptor: "IO SONO"
     };

@@ -780,14 +780,9 @@ function CountdownTimerReal({ publicadoAt, onExpire, onSimularExpiracion }) {
         <div className="countdown-val">
           {String(horas).padStart(2, "0")}h {String(minutos).padStart(2, "0")}m {String(segundos).padStart(2, "0")}s
         </div>
-        <button
-          type="button"
-          onClick={onSimularExpiracion}
-          style={{ background:"var(--purple-bg)", border:"0.5px solid var(--purple)", color:"var(--purple-lt)", borderRadius:"var(--radius-sm)", padding:"4px 9px", fontSize:11, cursor:"pointer", display:"flex", alignItems:"center", gap:4 }}
-          title="Prueba de desarrollo para simular que pasaron las 36hs"
-        >
-          ⏩ Simular fin 36hs
-        </button>
+        <span className="pill pill-purple" style={{ fontSize:10 }}>
+          🛡️ Protección activa
+        </span>
       </div>
 
       {/* Barra de progreso de las 36hs */}
@@ -1149,6 +1144,7 @@ function Checkout({ data, onNav, user, onCampañaCreada, onOpenTerminos }) {
       try {
         localStorage.setItem("iosono_pending_mp_camp", JSON.stringify(pendingCamp));
       } catch {}
+      await upsertCampanaToCloud(pendingCamp);
       window.location.href = json.init_point;
     } catch {
       setMpError("No se pudo conectar con el servidor de pagos. Verificá tu conexión o intentá más tarde.");
@@ -2817,20 +2813,22 @@ function Profile({ inf, onBack, onNav, user }) {
       {tab === "resenas" && (
         <div className="card">
           <div className="card-title">Calificaciones oficiales de marcas</div>
-          {[
-            { marca:"Tienda Nómade", puntaje:"10/10", svc:"Reel hasta 30 seg.", text:"Increíble producción y súper puntual. Respetó todas las cosas que le pedimos que no dijera.", date:"Hace 3 días" },
-            { marca:"Studio Luce", puntaje:"9.8/10", svc:"Combo 3 Historias", text:"Muy buena comunicación en el chat interno. El borrador quedó perfecto de entrada.", date:"Semana pasada" },
-            { marca:"Savia Cosméticos", puntaje:"10/10", svc:"Publicación Feed", text:"Excelente engagement en los comentarios y etiquetó a la marca tal cual lo pactado.", date:"Hace 2 semanas" }
-          ].map((r, i) => (
-            <div key={i} style={{ padding:"12px 0", borderBottom:"0.5px solid var(--border)" }}>
-              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:4 }}>
-                <div style={{ fontSize:13, fontWeight:600 }}>{r.marca} <span style={{ fontSize:10, color:"var(--green)", fontWeight:400 }}>· Compra verificada</span></div>
-                <span className="pill pill-green" style={{ fontSize:10 }}>⭐ {r.puntaje}</span>
+          {Array.isArray(inf.resenas) && inf.resenas.length > 0 ? (
+            inf.resenas.map((r, i) => (
+              <div key={i} style={{ padding:"12px 0", borderBottom:"0.5px solid var(--border)" }}>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:4 }}>
+                  <div style={{ fontSize:13, fontWeight:600 }}>{r.marca} <span style={{ fontSize:10, color:"var(--green)", fontWeight:400 }}>· Compra verificada</span></div>
+                  <span className="pill pill-green" style={{ fontSize:10 }}>⭐ {r.puntaje}</span>
+                </div>
+                <div style={{ fontSize:11, color:"var(--purple-lt)", marginBottom:4 }}>{r.svc}</div>
+                <div style={{ fontSize:12, color:"var(--text2)", lineHeight:1.5 }}>"{r.text}"</div>
               </div>
-              <div style={{ fontSize:11, color:"var(--purple-lt)", marginBottom:4 }}>{r.svc}</div>
-              <div style={{ fontSize:12, color:"var(--text2)", lineHeight:1.5 }}>"{r.text}"</div>
+            ))
+          ) : (
+            <div style={{ padding:"24px 12px", textAlign:"center", background:"var(--bg2)", borderRadius:"var(--radius)", fontSize:12, color:"var(--text2)" }}>
+              ⭐ Todavía no hay reseñas publicadas para {inf.name}. Las calificaciones se habilitan automáticamente al finalizar una campaña.
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>
@@ -5739,117 +5737,20 @@ export default function IoSono() {
   const [ratingModalCamp, setRatingModalCamp] = useState(null);
   const [terminosModalOpen, setTerminosModalOpen] = useState(false);
 
-  // Lista de campañas persistente en navegador para pruebas fluidas
+  // Lista de campañas reales (sincronizadas con Supabase; inicia limpia sin datos de prueba)
   const [campañas, setCampañas] = useState(() => {
     try {
-      const saved = localStorage.getItem("iosono_campanas_v1");
+      const saved = localStorage.getItem("iosono_campanas_prod_v1");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {}
-    return [
-      {
-        id: "camp_demo_1",
-        marca_id: "marca_demo",
-        marca_nombre: "Daniel (Marca)",
-        influencer_id: "c6a28bf8-46ea-47b7-b937-503382a4a471",
-        influencer_usuario_id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
-        influencer_nombre: "Daniel Monaldi",
-        influencer_handle: "@danielmonaldii",
-        influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/c6a28bf8-46ea-47b7-b937-503382a4a471.png",
-        servicio_nombre: "Reel hasta 30 seg.",
-        monto: 120,
-        moneda: "USD",
-        restricciones: [
-          "🚫 Sin malas palabras / lenguaje vulgar",
-          "🚫 No mostrar marcas competidoras",
-          "📌 Etiquetar a @marca en los primeros 3 segundos"
-        ],
-        estado: "borrador_enviado",
-        borrador_video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-        borrador_archivo_nombre: "reel_final_promocion_v2.mp4",
-        borrador_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-        borrador_nota: "¡Hola Dani! Acá te dejo la versión final con el producto en primer plano y la música acordada. Decime si te gusta o si necesitás un recorte puntual.",
-        plazo_horas: 72,
-        created_at: new Date().toISOString()
-      },
-      {
-        id: "camp_demo_2",
-        marca_id: "marca_cafe",
-        marca_nombre: "Café Valiente",
-        influencer_id: "f3c83b8b-e85d-4f1d-91b7-d1a1b1c1d1e1",
-        influencer_usuario_id: "f3c83b8b-e85d-4f1d-91b7-d1a1b1c1d1e1",
-        influencer_nombre: "Naza Influ",
-        influencer_handle: "@nazainflu",
-        influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/f3c83b8b-e85d-4f1d-91b7-d1a1b1c1d1e1.png",
-        servicio_nombre: "Reel hasta 60 seg.",
-        monto: 170,
-        moneda: "USD",
-        restricciones: [
-          "🚫 Sin lenguaje agresivo",
-          "☕ Mostrar paquete de café en los primeros 5 segundos",
-          "📌 Llamado a la acción con código VALIENTE10"
-        ],
-        estado: "cancelacion_en_revision",
-        borrador_video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-        borrador_archivo_nombre: "cafe_desayuno_reel.mp4",
-        borrador_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-        borrador_nota: "Borrador de desayuno filmado el miércoles.",
-        motivo_cancelacion: "El video no muestra el paquete de café ni el código promocional; parece un video genérico de su desayuno.",
-        asignado_a: "Daniel Monaldi",
-        created_at: new Date(Date.now() - 3600000 * 5).toISOString()
-      },
-      {
-        id: "camp_demo_3",
-        marca_id: "marca_moda",
-        marca_nombre: "Studio Luce (Moda)",
-        influencer_id: "c6a28bf8-46ea-47b7-b937-503382a4a471",
-        influencer_usuario_id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
-        influencer_nombre: "Daniel Monaldi",
-        influencer_handle: "@danielmonaldii",
-        influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/c6a28bf8-46ea-47b7-b937-503382a4a471.png",
-        servicio_nombre: "Combo 3 Historias",
-        monto: 80,
-        moneda: "USD",
-        restricciones: [
-          "🚫 No promocionar otra marca de indumentaria el mismo día",
-          "👗 Mostrar vestido negro colección invierno"
-        ],
-        estado: "disputa",
-        publicado_link: "https://instagram.com/stories/danielmonaldii/998877",
-        motivo_disputa: "En la segunda historia etiquetó a otra marca de ropa de la competencia, violando la exclusividad convenida.",
-        asignado_a: "Mediador 1 (Juan)",
-        created_at: new Date(Date.now() - 3600000 * 12).toISOString()
-      },
-      {
-        id: "camp_demo_4",
-        marca_id: "marca_nomade",
-        marca_nombre: "Tienda Nómade",
-        influencer_id: "c6a28bf8-46ea-47b7-b937-503382a4a471",
-        influencer_usuario_id: "1cf561b6-44c3-4eb6-b55b-1b9499f5027c",
-        influencer_nombre: "Daniel Monaldi",
-        influencer_handle: "@danielmonaldii",
-        influencer_foto: "https://whvafphwpkastjkcjrzs.supabase.co/storage/v1/object/public/fotos-perfil/fotos/c6a28bf8-46ea-47b7-b937-503382a4a471.png",
-        servicio_nombre: "Historia (1 story de 24h)",
-        monto: 35,
-        moneda: "USD",
-        restricciones: ["🚫 Sin malas palabras", "📌 Link directo a la web"],
-        estado: "finalizado",
-        publicado_link: "https://instagram.com/stories/danielmonaldii/554433",
-        resena: {
-          puntaje_trabajo: 10,
-          satisfaccion: 10,
-          cambiaria_algo: false,
-          comentario: "Súper profesional y cumplió todas las pautas al pie de la letra."
-        },
-        created_at: new Date(Date.now() - 86400000 * 2).toISOString()
-      }
-    ];
+    return [];
   });
 
   useEffect(() => {
-    try { localStorage.setItem("iosono_campanas_v1", JSON.stringify(campañas)); } catch {}
+    try { localStorage.setItem("iosono_campanas_prod_v1", JSON.stringify(campañas)); } catch {}
   }, [campañas]);
 
   // Estado central de influencers persistente (permite sumar nuevos creadores)
