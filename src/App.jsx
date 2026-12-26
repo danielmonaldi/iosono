@@ -2559,13 +2559,13 @@ function Profile({ inf, onBack, onNav, user }) {
                   </span>
                 )}
                 {(inf.topNicho || inf.planActivo === "top" || inf.planActivo === "combo") && (
-                  <span style={{ fontSize:11, color:"#111", background:"linear-gradient(135deg, #fbbf24, #f59e0b)", padding:"2px 8px", borderRadius:100, fontWeight:700, display:"inline-flex", alignItems:"center", gap:4 }}>
-                    <i className="ti ti-crown" /> Top del Nicho
+                  <span style={{ fontSize:11, color:"#fff", background:"linear-gradient(135deg, #7c3aed, #0ea5e9)", padding:"2px 9px", borderRadius:100, fontWeight:700, display:"inline-flex", alignItems:"center", gap:4, boxShadow:"0 2px 10px rgba(124,58,237,0.35)" }}>
+                    <i className="ti ti-bolt" /> Top del Nicho
                   </span>
                 )}
                 {(inf.recomendadoMarcas || inf.planActivo === "recomendado" || inf.planActivo === "combo") && (
-                  <span style={{ fontSize:11, color:"var(--purple-lt)", background:"var(--purple-bg)", border:"0.5px solid var(--purple)", padding:"2px 8px", borderRadius:100, fontWeight:600, display:"inline-flex", alignItems:"center", gap:4 }}>
-                    <i className="ti ti-star" /> Recomendado a Marcas
+                  <span style={{ fontSize:11, color:"#67e8f9", background:"rgba(14,165,233,0.12)", border:"0.5px solid rgba(56,189,248,0.4)", padding:"2px 8px", borderRadius:100, fontWeight:600, display:"inline-flex", alignItems:"center", gap:4 }}>
+                    <i className="ti ti-sparkles" /> Destacado
                   </span>
                 )}
               </div>
@@ -2837,15 +2837,13 @@ function Profile({ inf, onBack, onNav, user }) {
 
 // ─── BUSCADOR Y CATÁLOGO DE INFLUENCERS ──────────────────────────────────────
 function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencersList = [] }) {
-  const [influencers, setInfluencers] = useState(influencersList.length > 0 ? influencersList : INITIAL_INFLUENCERS);
+  const [influencers, setInfluencers] = useState(Array.isArray(influencersList) ? influencersList : []);
   const [busqueda, setBusqueda] = useState("");
   const [nichoActivo, setNichoActivo] = useState("todos");
   const [ordenActivo, setOrdenActivo] = useState("rating");
 
   useEffect(() => {
-    if (influencersList && influencersList.length > 0) {
-      setInfluencers(influencersList);
-    }
+    setInfluencers(Array.isArray(influencersList) ? influencersList : []);
   }, [influencersList]);
 
   // Creadores recomendados a marcas (Plan de USD 5 o Combo USD 15)
@@ -2986,23 +2984,55 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
         </select>
       </div>
 
-      {/* Sección Creadores Recomendados a Marcas (Plan USD 5 / Combo USD 15) */}
+      {/* Sección Creadores Destacados (estilo violeta / cian moderno) */}
       {!busqueda && nichoActivo === "todos" && recomendados.length > 0 && (
-        <div style={{ marginBottom: 18, background: "linear-gradient(135deg, rgba(124,58,237,0.14), rgba(251,191,36,0.08))", border: "1px solid rgba(167,139,250,0.35)", borderRadius: "var(--radius-lg)", padding: "14px 16px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 18 }}>⭐</span>
+        <div style={{
+          marginBottom: 18,
+          background: "linear-gradient(135deg, rgba(124,58,237,0.20) 0%, rgba(14,165,233,0.12) 100%)",
+          border: "1px solid rgba(139,92,246,0.42)",
+          boxShadow: "0 8px 28px rgba(124,58,237,0.14)",
+          borderRadius: "var(--radius-lg)",
+          padding: "14px 16px"
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "linear-gradient(135deg, #7c3aed, #0ea5e9)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#fff",
+                fontSize: 17,
+                boxShadow: "0 4px 14px rgba(14,165,233,0.35)"
+              }}>
+                <i className="ti ti-bolt" />
+              </div>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
-                  Recomendados por Io Sono para tu marca
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text)" }}>
+                  Destacados por Io Sono
                 </div>
                 <div style={{ fontSize: 11, color: "var(--text2)" }}>
-                  Perfiles destacados con respuesta inmediata y 100% de cumplimiento
+                  Creadores seleccionados con respuesta rápida y alta calidad
                 </div>
               </div>
             </div>
-            <span className="pill pill-amber" style={{ fontSize: 10, fontWeight: 700 }}>
-              <i className="ti ti-star-filled" /> PRO DESTACADOS
+            <span style={{
+              fontSize: 10,
+              fontWeight: 800,
+              letterSpacing: 0.6,
+              color: "#fff",
+              background: "linear-gradient(135deg, #7c3aed, #0ea5e9)",
+              padding: "4px 10px",
+              borderRadius: 100,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              boxShadow: "0 2px 10px rgba(124,58,237,0.35)"
+            }}>
+              <i className="ti ti-sparkles" /> PRO
             </span>
           </div>
 
@@ -3015,16 +3045,17 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
                   key={`rec_${rec.id}`}
                   onClick={() => onSelectInfluencer(rec)}
                   style={{
-                    flex: "0 0 200px",
-                    background: "var(--bg1)",
-                    border: "1px solid rgba(167,139,250,0.3)",
+                    flex: "0 0 210px",
+                    background: "rgba(18,16,28,0.88)",
+                    backdropFilter: "blur(8px)",
+                    border: "1px solid rgba(56,189,248,0.28)",
                     borderRadius: "var(--radius)",
                     padding: "12px",
                     cursor: "pointer",
                     transition: "all 0.2s"
                   }}
-                  onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--purple-lt)"; e.currentTarget.style.transform = "translateY(-2px)"; }}
-                  onMouseLeave={e => { e.currentTarget.style.borderColor = "rgba(167,139,250,0.3)"; e.currentTarget.style.transform = "none"; }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = "#38bdf8"; e.currentTarget.style.transform = "translateY(-2px)"; }}
+                  onMouseLeave={e => { e.currentTarget.style.borderColor = "rgba(56,189,248,0.28)"; e.currentTarget.style.transform = "none"; }}
                 >
                   <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
                     <AvatarEl initials={rec.initials} fotoUrl={rec.fotoUrl} size="sm" />
@@ -3041,7 +3072,7 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
                     </div>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, marginTop: 6, paddingTop: 6, borderTop: "0.5px solid var(--border)" }}>
-                    <span style={{ color: "var(--amber)", fontWeight: 600 }}>⭐ {rec.rating || "9.9"}</span>
+                    <span style={{ color: "#67e8f9", fontWeight: 600 }}>{rec.rating || "10"} / 10</span>
                     <span style={{ color: "var(--purple-lt)", fontWeight: 600 }}>Desde USD {minP}</span>
                   </div>
                 </div>
@@ -3054,14 +3085,33 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
       {/* Listado de Tarjetas */}
       {filtrados.length === 0 ? (
         <div className="card" style={{ textAlign:"center", padding:"36px 16px", marginTop:10 }}>
-          <i className="ti ti-search-off" style={{ fontSize:32, color:"var(--text2)", display:"block", marginBottom:8 }} />
-          <div style={{ fontSize:15, fontWeight:600 }}>No se encontraron creadores</div>
-          <div style={{ fontSize:12, color:"var(--text2)", marginTop:4 }}>
-            Probá quitando filtros o buscando otro término.
-          </div>
-          <button className="btn btn-outline btn-sm" style={{ marginTop:12 }} onClick={() => { setBusqueda(""); setNichoActivo("todos"); }}>
-            Ver todos los creadores
-          </button>
+          {influencers.length === 0 ? (
+            <>
+              <i className="ti ti-sparkles" style={{ fontSize:32, color:"#38bdf8", display:"block", marginBottom:8 }} />
+              <div style={{ fontSize:15, fontWeight:700 }}>Sé de los primeros creadores verificados</div>
+              <div style={{ fontSize:12, color:"var(--text2)", marginTop:4, maxWidth:360, marginInline:"auto", lineHeight:1.5 }}>
+                Solo mostramos perfiles reales y activos. Creá tu Media Kit gratis y aparecé acá para que te contraten marcas.
+              </div>
+              <button
+                className="btn btn-green btn-sm"
+                style={{ marginTop:14 }}
+                onClick={() => onStartCreator ? onStartCreator() : onNav("editor_perfil")}
+              >
+                SOY CREADOR · Crear perfil
+              </button>
+            </>
+          ) : (
+            <>
+              <i className="ti ti-search-off" style={{ fontSize:32, color:"var(--text2)", display:"block", marginBottom:8 }} />
+              <div style={{ fontSize:15, fontWeight:600 }}>No se encontraron creadores</div>
+              <div style={{ fontSize:12, color:"var(--text2)", marginTop:4 }}>
+                Probá quitando filtros o buscando otro término.
+              </div>
+              <button className="btn btn-outline btn-sm" style={{ marginTop:12 }} onClick={() => { setBusqueda(""); setNichoActivo("todos"); }}>
+                Ver todos los creadores
+              </button>
+            </>
+          )}
         </div>
       ) : (
         filtrados.map(inf => {
@@ -3091,13 +3141,13 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
               {/* Insignias de confianza, Pro Boost y rapidez */}
               <div style={{ display:"flex", gap:6, marginBottom:10, flexWrap:"wrap", alignItems:"center" }}>
                 {(inf.topNicho || inf.planActivo === "top" || inf.planActivo === "combo") && (
-                  <span style={{ fontSize:10, fontWeight:700, color:"#111", background:"linear-gradient(135deg, #fbbf24, #f59e0b)", padding:"2px 8px", borderRadius:4, display:"inline-flex", alignItems:"center", gap:4, boxShadow:"0 2px 8px rgba(251,191,36,0.3)" }}>
-                    <i className="ti ti-crown" /> Top del Nicho
+                  <span style={{ fontSize:10, fontWeight:700, color:"#fff", background:"linear-gradient(135deg, #7c3aed, #0ea5e9)", padding:"2px 8px", borderRadius:100, display:"inline-flex", alignItems:"center", gap:4, boxShadow:"0 2px 8px rgba(124,58,237,0.3)" }}>
+                    <i className="ti ti-bolt" /> Top del Nicho
                   </span>
                 )}
                 {(inf.recomendadoMarcas || inf.planActivo === "recomendado" || inf.planActivo === "combo") && (
-                  <span style={{ fontSize:10, fontWeight:600, color:"var(--purple-lt)", background:"var(--purple-bg)", padding:"2px 8px", borderRadius:4, border:"0.5px solid var(--purple)", display:"inline-flex", alignItems:"center", gap:4 }}>
-                    <i className="ti ti-star" /> Recomendado
+                  <span style={{ fontSize:10, fontWeight:600, color:"#67e8f9", background:"rgba(14,165,233,0.12)", padding:"2px 8px", borderRadius:100, border:"0.5px solid rgba(56,189,248,0.4)", display:"inline-flex", alignItems:"center", gap:4 }}>
+                    <i className="ti ti-sparkles" /> Destacado
                   </span>
                 )}
                 {(inf.verificado || inf.planActivo === "verificado" || inf.planActivo === "combo") && (
@@ -3123,7 +3173,7 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
                 )}
                 {inf.services?.some(s => s.isCustom) && (
                   <span style={{ fontSize:10, color:"var(--text)", background:"var(--purple-bg)", padding:"2px 8px", borderRadius:4, border:"0.5px solid var(--purple)" }}>
-                    ⭐ Servicios a medida
+                    Servicios a medida
                   </span>
                 )}
               </div>
@@ -3132,7 +3182,7 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", background:"var(--bg2)", padding:"8px 12px", borderRadius:"var(--radius-sm)", marginBottom:10 }}>
                 <span style={{ fontSize:11, color:"var(--text2)" }}>👥 <strong>{inf.followers || "Nuevo"}</strong> {inf.followers ? "seg." : ""}</span>
                 <span style={{ fontSize:11, color:"var(--green)" }}>✓ <strong>{inf.completedJobs ?? 0}</strong> finalizados</span>
-                <span style={{ fontSize:11, color:"var(--amber)" }}>⭐ <strong>{inf.rating || "10"}</strong> / 10</span>
+                <span style={{ fontSize:11, color:"#67e8f9" }}><strong>{inf.rating || "10"}</strong> / 10</span>
               </div>
 
               {inf.bio && (
@@ -4955,7 +5005,7 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onUpdateInfluencer,
   const comisionIoSono = totalEnCustodia * 0.15;
 
   // Creadores con suscripción Pro Boost activa y cálculo de MRR
-  const listaInfluencers = influencersList.length > 0 ? influencersList : INITIAL_INFLUENCERS;
+  const listaInfluencers = Array.isArray(influencersList) ? influencersList : [];
   const verificacionesPendientes = listaInfluencers.filter(inf => inf.verificacion_estado === "pendiente");
   const verificadosLista = listaInfluencers.filter(inf => inf.verificado);
   const influencersConPlan = listaInfluencers.filter(inf => Boolean(inf.planActivo));
@@ -6188,7 +6238,7 @@ function Login({ onNav, onLogin, user, initialMode = "login", initialRole = null
                 style={{ fontSize: 12, padding: "10px 8px" }}
                 onClick={() => setRegRole("influencer")}
               >
-                ✨ Soy Influencer
+                SOY CREADOR
               </button>
             </div>
 
@@ -6281,20 +6331,20 @@ export default function IoSono() {
     try { localStorage.setItem("iosono_campanas_prod_v1", JSON.stringify(campañas)); } catch {}
   }, [campañas]);
 
-  // Estado central de influencers persistente (permite sumar nuevos creadores)
+  // Estado central de creadores persistente (solo perfiles reales de Supabase)
   const [influencers, setInfluencers] = useState(() => {
     try {
-      const saved = localStorage.getItem("iosono_influencers_v1");
+      const saved = localStorage.getItem("iosono_influencers_prod_v2");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {}
-    return INITIAL_INFLUENCERS;
+    return [];
   });
 
   useEffect(() => {
-    try { localStorage.setItem("iosono_influencers_v1", JSON.stringify(influencers)); } catch {}
+    try { localStorage.setItem("iosono_influencers_prod_v2", JSON.stringify(influencers)); } catch {}
   }, [influencers]);
 
   // Procesar regreso desde Mercado Pago Checkout Pro (?mp_status=approved&camp_id=...)
@@ -6592,7 +6642,7 @@ export default function IoSono() {
             }}
           >
             <i className="ti ti-sparkles" style={{ fontSize: 18 }} />
-            <span>✨ Soy INFLUENCER</span>
+            <span>SOY CREADOR</span>
           </button>
         </div>
 
