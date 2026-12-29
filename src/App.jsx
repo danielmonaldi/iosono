@@ -6749,8 +6749,9 @@ export default function IoSono() {
       <div className="app">
         {/* Barra superior: Admin solo visible para Daniel Monaldi tras verificar 2FA */}
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 0 8px", borderBottom:"0.5px solid var(--border2)", marginBottom:10 }}>
-          <div style={{ fontFamily:"var(--font-display)", fontSize:22, fontWeight:700, cursor:"pointer" }} onClick={() => nav("buscador")}>
-            <span style={{ color:"var(--purple-lt)", fontStyle:"italic" }}>Io</span> Sono
+          <div style={{ display:"flex", alignItems:"center", gap:8, fontFamily:"var(--font-display)", fontSize:21, fontWeight:700, cursor:"pointer" }} onClick={() => nav("buscador")}>
+            <img src="/icon-192.png" alt="Io Sono" style={{ width:30, height:30, borderRadius:8, objectFit:"cover", border:"0.5px solid rgba(139,92,246,0.45)" }} />
+            <span><span style={{ color:"var(--purple-lt)", fontStyle:"italic" }}>Io</span> Sono</span>
           </div>
           {user?.is2FAVerified ? (
             <button
