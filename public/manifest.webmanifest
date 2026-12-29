@@ -1,0 +1,26 @@
+{
+  "name": "Io Sono — Creadores & Marcas",
+  "short_name": "Io Sono",
+  "description": "Marketplace de creadores de contenido con pagos en custodia y verificación en vivo.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f0d17",
+  "theme_color": "#7c3aed",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

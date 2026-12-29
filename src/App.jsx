@@ -2835,16 +2835,198 @@ function Profile({ inf, onBack, onNav, user }) {
   );
 }
 
+// ─── PERFILES DE VISTA PREVIA (SOLO ANTES DE INICIAR SESIÓN) ─────────────────
+const SHOWCASE_PREVIEW_CREATORS = [
+  {
+    id: "preview_1",
+    isPreview: true,
+    name: "Valentina Cruz",
+    initials: "VC",
+    handle: "@valencruz.style",
+    niche: "Moda & Tendencias",
+    zone: "Palermo, Buenos Aires",
+    followers: "48K",
+    completedJobs: 19,
+    rating: "9.9",
+    responseTime: "< 1h",
+    completionRate: "100%",
+    verificado: true,
+    recomendadoMarcas: true,
+    topNicho: true,
+    fotoUrl: "/showcase/creator-1.jpg",
+    bio: "Contenido editorial de moda, looks diarios y reels UGC pensados para convertir en Instagram y TikTok.",
+    services: [{ name: "Reel + Historias", rawPrice: 45, active: true }],
+  },
+  {
+    id: "preview_2",
+    isPreview: true,
+    name: "Mateo Navarro",
+    initials: "MN",
+    handle: "@mateotech.ok",
+    niche: "Tech & Fitness",
+    zone: "Córdoba Capital",
+    followers: "62K",
+    completedJobs: 24,
+    rating: "9.8",
+    responseTime: "< 2h",
+    completionRate: "98%",
+    verificado: true,
+    recomendadoMarcas: true,
+    fotoUrl: "/showcase/creator-2.jpg",
+    bio: "Reviews claros de tecnología, accesorios y rutinas de entrenamiento con estética limpia y alto alcance orgánico.",
+    services: [{ name: "Video UGC 60s", rawPrice: 55, active: true }],
+  },
+  {
+    id: "preview_3",
+    isPreview: true,
+    name: "Camila Rojas",
+    initials: "CR",
+    handle: "@camieats.ba",
+    niche: "Gastronomía",
+    zone: "Belgrano, Buenos Aires",
+    followers: "39K",
+    completedJobs: 14,
+    rating: "9.9",
+    responseTime: "< 2h",
+    completionRate: "100%",
+    verificado: true,
+    recomendadoMarcas: true,
+    fotoUrl: "/showcase/creator-3.jpg",
+    bio: "Cafeterías de especialidad, lanzamientos gastronómicos y videos dinámicos listos para pauta.",
+    services: [{ name: "Cobertura + Reel", rawPrice: 40, active: true }],
+  },
+];
+
+// ─── BANNER PWA (INSTALAR APP + AVISOS PUSH) ──────────────────────────────────
+function AppInstallBanner() {
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const [dismissed, setDismissed] = useState(() => {
+    try { return localStorage.getItem("iosono_pwa_banner_hidden") === "1"; } catch { return false; }
+  });
+  const [pushState, setPushState] = useState(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
+    return Notification.permission; // default | granted | denied
+  });
+
+  const isStandalone = typeof window !== "undefined" && (
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    window.navigator?.standalone === true
+  );
+  const isIOS = typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  useEffect(() => {
+    const onPrompt = (e) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+  }, []);
+
+  const handleInstall = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    try { await deferredPrompt.userChoice; } catch {}
+    setDeferredPrompt(null);
+  };
+
+  const handleEnablePush = async () => {
+    if (!("Notification" in window)) return;
+    try {
+      const perm = await Notification.requestPermission();
+      setPushState(perm);
+      if (perm === "granted") {
+        const reg = await navigator.serviceWorker?.ready;
+        if (reg?.showNotification) {
+          reg.showNotification("Io Sono", {
+            body: "¡Avisos activados! Te vamos a notificar tus novedades y propuestas.",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+          });
+        }
+      }
+    } catch {}
+  };
+
+  const canShowInstall = !isStandalone && (Boolean(deferredPrompt) || isIOS);
+  const canShowPush = pushState === "default";
+  if (dismissed || (!canShowInstall && !canShowPush)) return null;
+
+  return (
+    <div style={{
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+      flexWrap: "wrap",
+      background: "linear-gradient(135deg, rgba(124,58,237,0.16), rgba(14,165,233,0.10))",
+      border: "1px solid rgba(139,92,246,0.35)",
+      borderRadius: "12px",
+      padding: "10px 12px",
+      marginBottom: 12,
+      fontSize: 12,
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 190 }}>
+        <img src="/icon-192.png" alt="Io Sono" style={{ width: 28, height: 28, borderRadius: 7 }} />
+        <div>
+          <div style={{ fontWeight: 700, color: "var(--text)" }}>Usá Io Sono como App</div>
+          <div style={{ fontSize: 11, color: "var(--text2)" }}>
+            {isIOS && !isStandalone && !deferredPrompt
+              ? "En iPhone: tocá Compartir → Agregar a inicio"
+              : "Instalá el ícono y recibí avisos al instante"}
+          </div>
+        </div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        {deferredPrompt && !isStandalone && (
+          <button type="button" className="btn btn-primary btn-sm" style={{ padding: "6px 10px", fontSize: 11 }} onClick={handleInstall}>
+            📲 Instalar
+          </button>
+        )}
+        {canShowPush && (
+          <button type="button" className="btn btn-outline btn-sm" style={{ padding: "6px 10px", fontSize: 11, borderColor: "rgba(56,189,248,0.5)", color: "#67e8f9" }} onClick={handleEnablePush}>
+            🔔 Avisos
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="Cerrar"
+          style={{ background: "transparent", border: "none", color: "var(--text2)", cursor: "pointer", fontSize: 16, padding: "0 4px" }}
+          onClick={() => {
+            setDismissed(true);
+            try { localStorage.setItem("iosono_pwa_banner_hidden", "1"); } catch {}
+          }}
+        >
+          ×
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── BUSCADOR Y CATÁLOGO DE INFLUENCERS ──────────────────────────────────────
 function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencersList = [] }) {
-  const [influencers, setInfluencers] = useState(Array.isArray(influencersList) ? influencersList : []);
+  const isLoggedIn = Boolean(user?.isAuthenticated || user?.is2FAVerified);
+  const [influencers, setInfluencers] = useState(
+    isLoggedIn ? (Array.isArray(influencersList) ? influencersList : []) : SHOWCASE_PREVIEW_CREATORS
+  );
   const [busqueda, setBusqueda] = useState("");
   const [nichoActivo, setNichoActivo] = useState("todos");
   const [ordenActivo, setOrdenActivo] = useState("rating");
 
   useEffect(() => {
-    setInfluencers(Array.isArray(influencersList) ? influencersList : []);
-  }, [influencersList]);
+    setInfluencers(
+      isLoggedIn ? (Array.isArray(influencersList) ? influencersList : []) : SHOWCASE_PREVIEW_CREATORS
+    );
+  }, [influencersList, isLoggedIn]);
+
+  const handleCardClick = (inf) => {
+    if (inf?.isPreview && !isLoggedIn) {
+      onNav("login", { mode: "register", role: user?.role || "marca" });
+      return;
+    }
+    onSelectInfluencer(inf);
+  };
 
   // Creadores recomendados a marcas (Plan de USD 5 o Combo USD 15)
   const recomendados = influencers.filter(inf => 
@@ -3043,7 +3225,7 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
               return (
                 <div
                   key={`rec_${rec.id}`}
-                  onClick={() => onSelectInfluencer(rec)}
+                  onClick={() => handleCardClick(rec)}
                   style={{
                     flex: "0 0 210px",
                     background: "rgba(18,16,28,0.88)",
@@ -3121,7 +3303,7 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
             : 35;
 
           return (
-            <div key={inf.id} className="inf-card" style={{ marginBottom:12 }} onClick={() => onSelectInfluencer(inf)}>
+            <div key={inf.id} className="inf-card" style={{ marginBottom:12 }} onClick={() => handleCardClick(inf)}>
               <div style={{ display:"flex", gap:12, alignItems:"center", marginBottom:10 }}>
                 <AvatarEl initials={inf.initials} fotoUrl={inf.fotoUrl} size="md" />
                 <div style={{ flex:1 }}>
@@ -3135,7 +3317,14 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
                   </div>
                   <div style={{ fontSize:12, color:"var(--text2)" }}>{inf.handle} · {inf.zone}</div>
                 </div>
-                <span className="pill pill-purple" style={{ fontSize:10 }}>{inf.niche}</span>
+                <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:4 }}>
+                  <span className="pill pill-purple" style={{ fontSize:10 }}>{inf.niche}</span>
+                  {inf.isPreview && (
+                    <span style={{ fontSize:9, color:"#67e8f9", background:"rgba(14,165,233,0.12)", border:"0.5px solid rgba(56,189,248,0.35)", padding:"1px 6px", borderRadius:100 }}>
+                      Vista previa
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Insignias de confianza, Pro Boost y rapidez */}
@@ -3196,7 +3385,7 @@ function Buscador({ onNav, user, onSelectInfluencer, onStartCreator, influencers
                   Desde <strong style={{ color:"var(--text)", fontSize:14 }}>USD {minPrice}</strong>
                 </span>
                 <span style={{ fontSize:12, color:"var(--purple-lt)", fontWeight:600, display:"flex", alignItems:"center", gap:4 }}>
-                  Ver perfil y contratar <i className="ti ti-chevron-right" />
+                  {inf.isPreview ? "Crear cuenta para ver reales" : "Ver perfil y contratar"} <i className="ti ti-chevron-right" />
                 </span>
               </div>
             </div>
@@ -6645,6 +6834,9 @@ export default function IoSono() {
             <span>SOY CREADOR</span>
           </button>
         </div>
+
+        {/* Banner PWA: Instalar App + Avisos Push */}
+        <AppInstallBanner />
 
         {/* Pantallas */}
         {screen === "buscador" && (
