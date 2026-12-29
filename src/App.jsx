@@ -6,7 +6,9 @@ import {
   upsertInfluencerToCloud,
   fetchCampanasFromCloud,
   upsertCampanaToCloud,
-  upsertUsuarioToCloud
+  upsertUsuarioToCloud,
+  fetchUsuariosFromCloud,
+  fetchMarcasFromCloud
 } from "./supabase";
 
 // Cotización para conversión transparente USD -> ARS en Mercado Pago
@@ -5143,10 +5145,15 @@ function CreatorProfileEditor({ influencer, onSave, onPreview, onNav }) {
 }
 
 // ─── CENTRO DE CONTROL, DELEGACIÓN Y MEDIACIÓN ANTIFRAUDE ────────────────────
-function AdminDashboard({ user, campañas, onUpdateCampaña, onUpdateInfluencer, onNav, influencersList = [] }) {
+function AdminDashboard({ user, campañas, onUpdateCampaña, onUpdateInfluencer, onSyncData, onNav, influencersList = [] }) {
   const [activeMediador, setActiveMediador] = useState("Daniel Monaldi (Super Admin)");
-  const [tabAdmin, setTabAdmin] = useState("reclamos"); // "reclamos" | "finanzas" | "equipo" | "historial"
+  const [tabAdmin, setTabAdmin] = useState("cuentas"); // "cuentas" | "verificaciones" | "finanzas" | "reclamos" | "equipo" | "historial"
   const [filtroTipo, setFiltroTipo] = useState("todos"); // "todos" | "cancelaciones" | "disputas" | "mis_casos"
+  const [filtroCuentas, setFiltroCuentas] = useState("todos"); // "todos" | "creadores" | "marcas" | "usuarios"
+  const [usuariosCloud, setUsuariosCloud] = useState([]);
+  const [marcasCloud, setMarcasCloud] = useState([]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastSyncTime, setLastSyncTime] = useState(null);
   const [mediadoresList, setMediadoresList] = useState([
     { id: "daniel", name: "Daniel Monaldi", rol: "Super Admin (Propietario)", activo: true, email: "danielmonaldi@gmail.com", casos: 12 },
     { id: "med_1", name: "Mediador 1 (Juan)", rol: "Mediador de Reclamos", activo: true, email: "juan.soporte@iosono.com", casos: 6 },
@@ -5158,6 +5165,34 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onUpdateInfluencer,
 
   // ¿Tiene permisos de Super Admin?
   const isSuperAdmin = activeMediador.includes("Super Admin") || activeMediador.includes("Daniel");
+
+  const handleRefreshCloud = async () => {
+    setIsRefreshing(true);
+    try {
+      const [cloudInfs, cloudCamps, cloudUsers, cloudMarcas] = await Promise.all([
+        fetchInfluencersFromCloud(),
+        fetchCampanasFromCloud(),
+        fetchUsuariosFromCloud(),
+        fetchMarcasFromCloud()
+      ]);
+      if (cloudUsers) setUsuariosCloud(cloudUsers);
+      if (cloudMarcas) setMarcasCloud(cloudMarcas);
+      onSyncData?.({
+        influencers: Array.isArray(cloudInfs) ? cloudInfs : null,
+        campanas: Array.isArray(cloudCamps) ? cloudCamps : null
+      });
+      const now = new Date();
+      setLastSyncTime(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      handleRefreshCloud();
+    }
+  }, [isSuperAdmin]);
 
   // Reclamos activos que requieren auditoría humana
   const casosReclamo = campañas.filter(c => 
@@ -5197,6 +5232,7 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onUpdateInfluencer,
   const listaInfluencers = Array.isArray(influencersList) ? influencersList : [];
   const verificacionesPendientes = listaInfluencers.filter(inf => inf.verificacion_estado === "pendiente");
   const verificadosLista = listaInfluencers.filter(inf => inf.verificado);
+  const transaccionesReales = campañas.filter(c => Boolean(c.mp_payment_id));
   const influencersConPlan = listaInfluencers.filter(inf => Boolean(inf.planActivo));
   const mrrTotal = influencersConPlan.reduce((acc, inf) => {
     if (inf.planActivo === "verificado") return acc + 1;
@@ -5334,28 +5370,198 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onUpdateInfluencer,
         </div>
       )}
 
+      {/* Barra de sincronización en vivo + resumen rápido (Super Admin) */}
+      {isSuperAdmin && (
+        <div style={{ marginBottom:14 }}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8, marginBottom:10 }}>
+            <div style={{ fontSize:11, color:"var(--text2)" }}>
+              {lastSyncTime ? `🟢 Sincronizado con Supabase a las ${lastSyncTime}` : "Conectando con Supabase en vivo..."}
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              style={{ fontSize:11, padding:"6px 12px", borderColor:"rgba(56,189,248,0.5)", color:"#67e8f9" }}
+              onClick={handleRefreshCloud}
+              disabled={isRefreshing}
+            >
+              {isRefreshing ? "⏳ Actualizando..." : "🔄 Actualizar datos en vivo"}
+            </button>
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(120px, 1fr))", gap:8 }}>
+            <div
+              onClick={() => { setTabAdmin("cuentas"); setFiltroCuentas("creadores"); }}
+              style={{ cursor:"pointer", background:"var(--bg2)", border:"1px solid rgba(139,92,246,0.35)", borderRadius:"var(--radius-sm)", padding:"10px 12px" }}
+            >
+              <div style={{ fontSize:10, color:"var(--text2)", textTransform:"uppercase" }}>Creadores</div>
+              <div style={{ fontSize:20, fontWeight:800, color:"var(--purple-lt)", marginTop:2 }}>{listaInfluencers.length}</div>
+            </div>
+            <div
+              onClick={() => { setTabAdmin("cuentas"); setFiltroCuentas("marcas"); }}
+              style={{ cursor:"pointer", background:"var(--bg2)", border:"1px solid rgba(56,189,248,0.35)", borderRadius:"var(--radius-sm)", padding:"10px 12px" }}
+            >
+              <div style={{ fontSize:10, color:"var(--text2)", textTransform:"uppercase" }}>Empresas</div>
+              <div style={{ fontSize:20, fontWeight:800, color:"#67e8f9", marginTop:2 }}>{marcasCloud.length}</div>
+            </div>
+            <div
+              onClick={() => setTabAdmin("verificaciones")}
+              style={{ cursor:"pointer", background:"var(--bg2)", border:"1px solid rgba(251,191,36,0.35)", borderRadius:"var(--radius-sm)", padding:"10px 12px" }}
+            >
+              <div style={{ fontSize:10, color:"var(--text2)", textTransform:"uppercase" }}>Por aprobar</div>
+              <div style={{ fontSize:20, fontWeight:800, color:"var(--amber)", marginTop:2 }}>{verificacionesPendientes.length}</div>
+            </div>
+            <div
+              onClick={() => setTabAdmin("finanzas")}
+              style={{ cursor:"pointer", background:"var(--bg2)", border:"1px solid rgba(52,211,153,0.35)", borderRadius:"var(--radius-sm)", padding:"10px 12px" }}
+            >
+              <div style={{ fontSize:10, color:"var(--text2)", textTransform:"uppercase" }}>Pagos reales MP</div>
+              <div style={{ fontSize:20, fontWeight:800, color:"var(--green)", marginTop:2 }}>{transaccionesReales.length}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Pestañas Super Admin vs Mediador */}
-      <div className="toggle-bar">
-        <button className={`toggle-btn ${tabAdmin==="reclamos"?"active":""}`} onClick={() => setTabAdmin("reclamos")}>
+      <div className="toggle-bar" style={{ overflowX:"auto" }}>
+        {isSuperAdmin && (
+          <button className={`toggle-btn ${tabAdmin==="cuentas"?"active":""}`} onClick={() => setTabAdmin("cuentas")} style={{ whiteSpace:"nowrap" }}>
+            <i className="ti ti-users" /> Cuentas ({listaInfluencers.length + marcasCloud.length})
+          </button>
+        )}
+        <button className={`toggle-btn ${tabAdmin==="reclamos"?"active":""}`} onClick={() => setTabAdmin("reclamos")} style={{ whiteSpace:"nowrap" }}>
           <i className="ti ti-alert-triangle" /> Reclamos ({casosReclamo.length})
         </button>
         {isSuperAdmin && (
           <>
-            <button className={`toggle-btn ${tabAdmin==="verificaciones"?"active":""}`} onClick={() => setTabAdmin("verificaciones")}>
+            <button className={`toggle-btn ${tabAdmin==="verificaciones"?"active":""}`} onClick={() => setTabAdmin("verificaciones")} style={{ whiteSpace:"nowrap" }}>
               <i className="ti ti-shield-check" /> Verificaciones ({verificacionesPendientes.length})
             </button>
-            <button className={`toggle-btn ${tabAdmin==="finanzas"?"active":""}`} onClick={() => setTabAdmin("finanzas")}>
-              <i className="ti ti-wallet" /> Finanzas & Custodia
+            <button className={`toggle-btn ${tabAdmin==="finanzas"?"active":""}`} onClick={() => setTabAdmin("finanzas")} style={{ whiteSpace:"nowrap" }}>
+              <i className="ti ti-wallet" /> Finanzas & Pagos
             </button>
-            <button className={`toggle-btn ${tabAdmin==="equipo"?"active":""}`} onClick={() => setTabAdmin("equipo")}>
-              <i className="ti ti-user-check" /> Equipo Mediadores ({mediadoresList.length})
+            <button className={`toggle-btn ${tabAdmin==="equipo"?"active":""}`} onClick={() => setTabAdmin("equipo")} style={{ whiteSpace:"nowrap" }}>
+              <i className="ti ti-user-check" /> Equipo ({mediadoresList.length})
             </button>
           </>
         )}
-        <button className={`toggle-btn ${tabAdmin==="historial"?"active":""}`} onClick={() => setTabAdmin("historial")}>
+        <button className={`toggle-btn ${tabAdmin==="historial"?"active":""}`} onClick={() => setTabAdmin("historial")} style={{ whiteSpace:"nowrap" }}>
           <i className="ti ti-history" /> Historial ({casosResueltos.length})
         </button>
       </div>
+
+      {/* PESTAÑA: CUENTAS CREADAS (CREADORES, EMPRESAS Y USUARIOS EN SUPABASE) */}
+      {tabAdmin === "cuentas" && isSuperAdmin && (
+        <div className="card" style={{ marginBottom:14 }}>
+          <div className="card-title">
+            <span>👥 Cuentas reales en Supabase</span>
+            <span style={{ fontSize:11, color:"var(--text2)" }}>{usuariosCloud.length} usuarios base</span>
+          </div>
+
+          <div style={{ display:"flex", gap:6, overflowX:"auto", paddingBottom:10, marginBottom:12 }}>
+            {[
+              { id:"todos", label:`Todos (${listaInfluencers.length + marcasCloud.length})` },
+              { id:"creadores", label:`Creadores (${listaInfluencers.length})` },
+              { id:"marcas", label:`Empresas / Marcas (${marcasCloud.length})` },
+              { id:"usuarios", label:`Usuarios registrados (${usuariosCloud.length})` }
+            ].map(f => (
+              <button
+                key={f.id}
+                type="button"
+                className={`pill ${filtroCuentas === f.id ? "pill-purple" : "pill-gray"}`}
+                style={{ cursor:"pointer", whiteSpace:"nowrap" }}
+                onClick={() => setFiltroCuentas(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Lista de Creadores */}
+          {(filtroCuentas === "todos" || filtroCuentas === "creadores") && (
+            <div style={{ marginBottom: filtroCuentas === "todos" ? 16 : 0 }}>
+              <div style={{ fontSize:11, fontWeight:700, color:"var(--purple-lt)", textTransform:"uppercase", marginBottom:8 }}>
+                Creadores con Media Kit ({listaInfluencers.length})
+              </div>
+              {listaInfluencers.length === 0 ? (
+                <div style={{ fontSize:12, color:"var(--text2)", padding:"10px 0" }}>Todavía no hay creadores registrados.</div>
+              ) : (
+                <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                  {listaInfluencers.map(inf => (
+                    <div key={`acc_inf_${inf.id}`} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap", padding:"10px 12px", background:"var(--bg2)", border:"0.5px solid var(--border)", borderRadius:"var(--radius-sm)" }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                        <AvatarEl initials={inf.initials} fotoUrl={inf.fotoUrl} size="sm" />
+                        <div>
+                          <div style={{ fontSize:13, fontWeight:600 }}>{inf.name || "Creador"}</div>
+                          <div style={{ fontSize:11, color:"var(--text2)" }}>{inf.handle || "@sin_handle"} · {inf.niche || "General"} · {inf.zone || "AR"}</div>
+                        </div>
+                      </div>
+                      <span className={`pill ${inf.verificado ? "pill-green" : inf.verificacion_estado === "pendiente" ? "pill-amber" : "pill-gray"}`} style={{ fontSize:10 }}>
+                        {inf.verificado ? "✓ Verificado" : inf.verificacion_estado === "pendiente" ? "⏳ Por aprobar" : "Sin verificar"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Lista de Empresas / Marcas */}
+          {(filtroCuentas === "todos" || filtroCuentas === "marcas") && (
+            <div>
+              <div style={{ fontSize:11, fontWeight:700, color:"#67e8f9", textTransform:"uppercase", marginBottom:8 }}>
+                Empresas / Marcas ({marcasCloud.length})
+              </div>
+              {marcasCloud.length === 0 ? (
+                <div style={{ fontSize:12, color:"var(--text2)", padding:"10px 0" }}>Todavía no hay empresas registradas.</div>
+              ) : (
+                <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                  {marcasCloud.map(m => (
+                    <div key={`acc_marca_${m.id}`} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap", padding:"10px 12px", background:"var(--bg2)", border:"0.5px solid var(--border)", borderRadius:"var(--radius-sm)" }}>
+                      <div>
+                        <div style={{ fontSize:13, fontWeight:600 }}>{m.nombre_marca || "Empresa"}</div>
+                        <div style={{ fontSize:11, color:"var(--text2)" }}>{m.rubro || "Sin rubro"} · {m.zona || "AR"}</div>
+                      </div>
+                      <span style={{ fontSize:10, color:"var(--text2)" }}>
+                        {m.created_at ? new Date(m.created_at).toLocaleDateString("es-AR") : ""}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Lista de Usuarios base (tabla usuarios) */}
+          {filtroCuentas === "usuarios" && (
+            <div>
+              <div style={{ fontSize:11, fontWeight:700, color:"var(--text2)", textTransform:"uppercase", marginBottom:8 }}>
+                Todos los usuarios registrados ({usuariosCloud.length})
+              </div>
+              {usuariosCloud.length === 0 ? (
+                <div style={{ fontSize:12, color:"var(--text2)", padding:"10px 0" }}>No hay usuarios en la tabla todavía.</div>
+              ) : (
+                <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                  {usuariosCloud.map(u => (
+                    <div key={`acc_usr_${u.id}`} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap", padding:"10px 12px", background:"var(--bg2)", border:"0.5px solid var(--border)", borderRadius:"var(--radius-sm)" }}>
+                      <div>
+                        <div style={{ fontSize:13, fontWeight:600 }}>{u.nombre || "Sin nombre"}</div>
+                        <div style={{ fontSize:11, color:"var(--text2)" }}>{u.email}</div>
+                      </div>
+                      <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                        <span className={`pill ${u.rol === "influencer" ? "pill-purple" : "pill-gray"}`} style={{ fontSize:10 }}>
+                          {u.rol === "influencer" ? "Creador" : "Marca / Empresa"}
+                        </span>
+                        <span style={{ fontSize:10, color:"var(--text2)" }}>
+                          {u.created_at ? new Date(u.created_at).toLocaleDateString("es-AR") : ""}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* PESTAÑA 1: RECLAMOS & CANCELACIONES ANTIFRAUDE */}
       {tabAdmin === "reclamos" && (
@@ -5739,10 +5945,40 @@ function AdminDashboard({ user, campañas, onUpdateCampaña, onUpdateInfluencer,
             )}
           </div>
 
+          {/* Transacciones Reales de Mercado Pago */}
+          <div className="card" style={{ marginBottom:14 }}>
+            <div className="card-title">
+              <span>💳 Transacciones Reales (Mercado Pago)</span>
+              <span style={{ fontSize:11, color:"var(--green)", fontWeight:700 }}>{transaccionesReales.length} confirmadas</span>
+            </div>
+            {transaccionesReales.length === 0 ? (
+              <div style={{ textAlign:"center", padding:"18px 12px", color:"var(--text2)", fontSize:12 }}>
+                Todavía no ingresaron pagos reales por Mercado Pago. Cuando una marca pague una campaña, va a aparecer acá con su ID oficial.
+              </div>
+            ) : (
+              transaccionesReales.map(c => (
+                <div key={`mp_${c.id}`} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap", padding:"10px 0", borderBottom:"0.5px solid var(--border)" }}>
+                  <div>
+                    <div style={{ fontSize:13, fontWeight:600 }}>{c.servicio_nombre || "Campaña"} · {c.marca_nombre || "Marca"}</div>
+                    <div style={{ fontSize:11, color:"var(--green)" }}>ID MP: {c.mp_payment_id} · {c.mp_status || "aprobado"}</div>
+                  </div>
+                  <div style={{ textAlign:"right" }}>
+                    <div style={{ fontSize:13, fontWeight:700, color:"var(--green)" }}>{c.moneda || "USD"} {c.monto}</div>
+                    <div style={{ fontSize:10, color:"var(--text2)" }}>{c.created_at ? new Date(c.created_at).toLocaleDateString("es-AR") : ""}</div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
           {/* Desglose de Fondos por Campaña */}
           <div className="card">
             <div className="card-title">Desglose de Fondos por Campaña (Escrow)</div>
-            {campañas.map(c => (
+            {campañas.length === 0 ? (
+              <div style={{ textAlign:"center", padding:"14px", color:"var(--text2)", fontSize:12 }}>
+                No hay campañas activas todavía.
+              </div>
+            ) : campañas.map(c => (
               <div key={c.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"10px 0", borderBottom:"0.5px solid var(--border)" }}>
                 <div>
                   <div style={{ fontSize:13, fontWeight:600 }}>{c.servicio_nombre} · {c.marca_nombre}</div>
@@ -6895,6 +7131,10 @@ export default function IoSono() {
               campañas={campañas}
               onUpdateCampaña={handleUpdateCampaña}
               onUpdateInfluencer={handleUpdateInfluencer}
+              onSyncData={({ influencers: cloudInfs, campanas: cloudCamps }) => {
+                if (Array.isArray(cloudInfs)) setInfluencers(cloudInfs);
+                if (Array.isArray(cloudCamps)) setCampañas(cloudCamps);
+              }}
               onNav={nav}
               influencersList={influencers}
             />

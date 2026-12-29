@@ -140,3 +140,29 @@ export async function upsertUsuarioToCloud({ id, nombre, email, rol }) {
     return false;
   }
 }
+
+export async function fetchUsuariosFromCloud() {
+  try {
+    const { data, error } = await supabase
+      .from('usuarios')
+      .select('id, email, nombre, rol, created_at')
+      .order('created_at', { ascending: false });
+    if (error || !Array.isArray(data)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchMarcasFromCloud() {
+  try {
+    const { data, error } = await supabase
+      .from('marcas')
+      .select('id, usuario_id, nombre_marca, rubro, zona, created_at')
+      .order('created_at', { ascending: false });
+    if (error || !Array.isArray(data)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
